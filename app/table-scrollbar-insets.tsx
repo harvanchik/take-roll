@@ -4,7 +4,8 @@ import {useEffect} from 'react';
 export default function TableScrollbarInsets(){useEffect(()=>{
  const headers=new Map<HTMLElement,HTMLElement>();let frame=0;
  const measure=(header:HTMLElement,scroller:HTMLElement)=>{scroller.dataset.tableHeaderScroll='true';const surface=header.matches('thead')?header.querySelector<HTMLElement>('th')||header:header;scroller.style.setProperty('--table-header-scroll-background',getComputedStyle(surface).backgroundColor);scroller.style.setProperty('--table-header-scroll-inset',Math.ceil(header.getBoundingClientRect().height)+'px');};
- const resize=new ResizeObserver(entries=>entries.forEach(({target})=>{const header=target as HTMLElement,scroller=headers.get(header);if(scroller)measure(header,scroller);}));
+ // Apply scrollbar geometry outside ResizeObserver delivery.
+ const resize=new ResizeObserver(()=>scan());
  const scan=()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(()=>{
   for(const header of document.querySelectorAll<HTMLElement>('.table-label,.roster-table-head,.csv-preview-head,table thead')){
    if(header.closest('.app-calendar'))continue;

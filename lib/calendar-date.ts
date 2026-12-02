@@ -12,3 +12,15 @@ export function calendarValue(date:Date):string{
 export function calendarMonth(year:number,month:number):Date{
  const date=new Date(2000,month,1,12);date.setFullYear(year+(date.getFullYear()-2000));return date;
 }
+
+/** Move one calendar month ahead, clamping to the destination month's last day. */
+export function nextCalendarMonth(value:string):string {
+ const date=calendarDate(value);
+ if(!date)return value;
+ const target=calendarMonth(date.getFullYear(),date.getMonth()+1);
+ if(target.getFullYear()>9999)return '9999-12-31';
+ const lastDay=calendarMonth(target.getFullYear(),target.getMonth()+1);
+ lastDay.setDate(0);
+ target.setDate(Math.min(date.getDate(),lastDay.getDate()));
+ return calendarValue(target);
+}

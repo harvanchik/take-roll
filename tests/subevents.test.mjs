@@ -15,3 +15,28 @@ test('comparison stats combine only selected subevents and keep individual total
 test('new subevents use the current roster independently of earlier subevent removals',()=>{let d=setup();const root=d.events[0],person=root.participants[0];d=applyAction(d,{type:'remove-event-person',eventId:root.id,personId:person.id},at);const prior=structuredClone(d.events[0].participants);d=applyAction(d,{type:'create-subevent',eventId:root.id,name:'Fresh Day',date:'2026-10-16'},at);assert.deepEqual(d.events[1].participants.map(p=>p.id),d.rosters[0].people.map(p=>p.id));assert.ok(d.events[1].participants.some(p=>p.id===person.id&&!p.removed&&p.status===null));assert.deepEqual(d.events[0].participants,prior);});
 
 test('editing a subevent updates name and date without changing attendance',()=>{let d=setup();const e=d.events[0],people=structuredClone(e.participants);d=applyAction(d,{type:'rename-subevent',eventId:e.id,name:'Updated Session',date:'2026-11-17'},at);assert.equal(d.events[0].subeventName,'Updated Session');assert.equal(d.events[0].date,'2026-11-17');assert.deepEqual(d.events[0].participants,people);assert.ok(d.events[0].history.some(h=>h.kind==='Subevent Date'));assert.throws(()=>applyAction(d,{type:'rename-subevent',eventId:e.id,name:'Invalid',date:'2026-02-30'},at),/valid date/);});
+
+test('weekly series creates independent sessions in one action and enforces the family limit',()=>{
+ const before=setup(),root=before.events[0];
+ const action={type:'create-subevent',eventId:root.id,name:'Weekly Training',date:'2026-11-01',repeat:{days:[1,3],end:'2026-11-09'}};
+ const after=applyAction(before,action);
+ const sessions=after.events.slice(before.events.length);
+ assert.deepEqual(sessions.map(event=>event.date),['2026-11-02','2026-11-04','2026-11-09']);
+ assert.equal(new Set(sessions.map(event=>event.subeventName)).size,3);
+ assert.ok(sessions.every(event=>event.parentEventId===root.id&&event.participants.every(person=>person.status===null)));
+ assert.throws(()=>applyAction(before,{...action,repeat:{days:[1,3],end:'2030-01-01'}}),/100 subevents/);
+ assert.throws(()=>applyAction(before,{...action,repeat:{days:[],end:'2026-11-09'}}),/weekday/);
+});
+
+test('ordinal weekday rules support multiple weeks and skip intervening quarter months',async()=>{
+ const {weeklySubeventDates}=await import('../lib/weekly-subevents.ts');
+ assert.deepEqual(weeklySubeventDates('2026-11-01','2026-12-31',[1],10,'monthly',[2,4]),['2026-11-09','2026-11-23','2026-12-14','2026-12-28']);
+ assert.deepEqual(weeklySubeventDates('2026-11-01','2027-02-28',[5],10,'quarterly',[1]),['2026-11-06','2027-02-05']);
+ assert.deepEqual(weeklySubeventDates('2026-11-01','2027-11-30',[5],10,'yearly',[-1]),['2026-11-27','2027-11-26']);
+});
+
+test('every other week and twice a month produce distinct schedules',async()=>{
+ const {weeklySubeventDates}=await import('../lib/weekly-subevents.ts');
+ assert.deepEqual(weeklySubeventDates('2026-11-04','2026-12-05',[1,3],10,'biweekly'),['2026-11-04','2026-11-16','2026-11-18','2026-11-30','2026-12-02']);
+ assert.deepEqual(weeklySubeventDates('2026-11-04','2026-12-16',[],10,'semimonthly'),['2026-11-15','2026-12-01','2026-12-15']);
+});

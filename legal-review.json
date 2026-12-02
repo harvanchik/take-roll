@@ -1,5 +1,5 @@
 {
-  "reviewedAt": "2026-11-18T16:07:00.339Z",
-  "note": "Compact table column resizing and browser-only width reset shortcut. No changes to account data or policies.",
-  "digest": "2babc8eb104021275ba88a5919375611500d1e9a4f43a8d05837b7da8d09243a"
+  "reviewedAt": "2026-11-24T05:04:49.804Z",
+  "note": "Resolved the Overview button height through the shared action sizing rule. Presentation only.",
+  "digest": "8e7489348b942b24e2b98cec5bcd83d78ec0bdfd2e22d839f9cc79e8b98233ac"
 }

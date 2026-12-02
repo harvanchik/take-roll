@@ -1,6 +1,7 @@
 'use client';
+import useShortcutLabel from './use-shortcut-label';
 import {useEffect,useId,useState,type ReactNode} from 'react';
-import {displaySearchShortcut,recordSearchShortcut} from '../lib/search-shortcut';
+import {recordSearchShortcut} from '../lib/search-shortcut';
 import {timeZoneOffset} from '../lib/dates';
 import Select from './select';
 import InfoPopover from './info-popover';
@@ -12,7 +13,7 @@ export default function PreferenceFields({value:p,onChange,canHaptic,disabled}:{
  const [offsets,setOffsets]=useState<Record<string,string>>({});
  useEffect(()=>{const at=new Date();setOffsets(Object.fromEntries([...new Set(['device',...zones,p.timeZone])].map(zone=>[zone,timeZoneOffset(zone,at)])));},[zones,p.timeZone]);
  const id=useId();
- const [mac,setMac]=useState(false);useEffect(()=>setMac(/Mac|iPhone|iPad/.test(navigator.platform)),[]);
+ const shortcutLabel=useShortcutLabel();
  const help:Partial<Record<keyof Preferences,string>>={
  theme:'Choose a light or dark appearance. Device follows your system theme.',
  tableDensity:'Compact reduces table row spacing so more people fit on screen. Comfortable gives each row more room.',
@@ -28,7 +29,7 @@ export default function PreferenceFields({value:p,onChange,canHaptic,disabled}:{
  confirmBulkChanges:'Ask for confirmation before marking remaining attendance in bulk. Turning this off applies that action immediately. Destructive actions still keep their confirmation warnings.',
  shortcutHints:'Show keyboard shortcuts in supported tooltips and hints. Hiding the hints does not turn off the shortcuts.'
  };
- const field=(key:keyof Preferences,label:string,choices:Array<[string,ReactNode]>,value=String(p[key]),update=(value:string)=>onChange({...p,[key]:value}))=><div className="preference-field"><div className="preference-field-label"><label htmlFor={`${id}-${key}`} data-tooltip={key==='theme'&&p.shortcutHints?'Toggle Theme (Ctrl/Cmd + Shift + L)':undefined}>{label}</label>{help[key]&&<InfoPopover label={`About ${label}`}>{help[key]}</InfoPopover>}</div><Select id={`${id}-${key}`} aria-label={label} value={value} disabled={disabled} onValueChange={update}>{choices.map(([value,label])=><option key={value} value={value}>{label}</option>)}</Select></div>;
+ const field=(key:keyof Preferences,label:string,choices:Array<[string,ReactNode]>,value=String(p[key]),update=(value:string)=>onChange({...p,[key]:value}))=><div className="preference-field"><div className="preference-field-label"><label htmlFor={`${id}-${key}`} data-tooltip={key==='theme'&&p.shortcutHints?"Toggle Theme":undefined} data-tooltip-shortcut={key==='theme'?shortcutLabel("Mod+Shift+L"):undefined}>{label}</label>{help[key]&&<InfoPopover label={`About ${label}`}>{help[key]}</InfoPopover>}</div><Select id={`${id}-${key}`} aria-label={label} value={value} disabled={disabled} onValueChange={update}>{choices.map(([value,label])=><option key={value} value={value}>{label}</option>)}</Select></div>;
  const select=(key:keyof Preferences,label:string,choices:Array<[string,ReactNode]>)=>field(key,label,choices);
  const boolean=(key:'reduceMotion'|'haptics'|'rememberFilters'|'showPersonIds'|'confirmBulkChanges'|'shortcutHints',label:string)=>field(key,label,[['true','On'],['false','Off']],String(p[key]),value=>onChange({...p,[key]:value==='true'}));
  return <fieldset className="settings-controls" disabled={disabled}>
@@ -41,7 +42,7 @@ export default function PreferenceFields({value:p,onChange,canHaptic,disabled}:{
  <SettingsGroup title="Navigation & Tables" open><div className="preference-fields">
  {select('startingPage','Starting Page',[['events','Events'],['rosters','Rosters'],['last','Last Visited Page']])}
  {select('defaultEventView','Default Event View',[['roll-call','Roll Call'],['overview','Attendance Overview']])}
- <div className="preference-field"><div className="preference-field-label"><label htmlFor={id+'-search-shortcut'}>App Search Shortcut</label><InfoPopover label="About App Search Shortcut">Click the field, then press your preferred keys with Ctrl/Cmd or Alt. Shift is optional.</InfoPopover></div><input id={id+'-search-shortcut'} data-shortcut-recorder readOnly aria-label="App Search Shortcut" value={displaySearchShortcut(p.globalSearchShortcut,mac)} onKeyDown={event=>{if(['Tab','Escape'].includes(event.key))return;event.preventDefault();event.stopPropagation();const shortcut=recordSearchShortcut(event);if(shortcut)onChange({...p,globalSearchShortcut:shortcut});}}/></div>
+ <div className="preference-field"><div className="preference-field-label"><label htmlFor={id+'-search-shortcut'}>App Search Shortcut</label><InfoPopover label="About App Search Shortcut">{`Click the field, then press your preferred keys with ${shortcutLabel("Mod")} or Alt. Shift is optional.`}</InfoPopover></div><input id={id+'-search-shortcut'} data-shortcut-recorder readOnly aria-label="App Search Shortcut" value={shortcutLabel(p.globalSearchShortcut)} onKeyDown={event=>{if(['Tab','Escape'].includes(event.key))return;event.preventDefault();event.stopPropagation();const shortcut=recordSearchShortcut(event);if(shortcut)onChange({...p,globalSearchShortcut:shortcut});}}/></div>
  {boolean('showPersonIds','Show Person IDs In Roll Call')}
  </div></SettingsGroup>
  <SettingsGroup title="Dates & Time" open><div className="preference-fields">
@@ -52,6 +53,6 @@ export default function PreferenceFields({value:p,onChange,canHaptic,disabled}:{
  <SettingsGroup title="Editing & Shortcuts" open><div className="preference-fields">
  {field('autoSave','Save Mode',[['auto','Auto'],['manual','Manual']],p.autoSave===false?'manual':'auto',value=>onChange({...p,autoSave:value==='auto'}))}
  {boolean('confirmBulkChanges','Confirm Bulk Attendance Changes')}{boolean('shortcutHints','Show Keyboard Shortcut Hints')}
- </div>{p.autoSave===false&&<p className="settings-hint">{p.shortcutHints?"Save with Ctrl/Cmd + S or the Save button.":"Use Save to apply pending attendance changes."}</p>}</SettingsGroup>
+ </div>{p.autoSave===false&&<p className="settings-hint">{p.shortcutHints?`Save with ${shortcutLabel("Mod+S")} or the Save button.`:"Use Save to apply pending attendance changes."}</p>}</SettingsGroup>
  </fieldset>;
 }
