@@ -117,3 +117,24 @@ test('pin commands move immediately while saves wait, without saving manual atte
 test('archive disappears immediately and a failed save stays retryable without data loss',async()=>{
  const d=setup(),e=d.events[0],s=server(d);let release;const gate=new Promise(resolve=>release=resolve);let fail=true;const q=new AttendanceQueue(d,0,async body=>{await gate;if(fail)throw Error('Offline');return s.send(body);},()=>{});q.enqueueImmediate({type:'archive-event',eventId:e.id});assert.ok(q.data.events[0].archivedAt);assert.ok(!s.data.events[0].archivedAt);release();assert.equal(await q.flush(),false);assert.equal(q.snapshot().pending,1);fail=false;q.retry();assert.equal(await q.flush(),true);assert.ok(s.data.events[0].archivedAt);assert.equal(s.data.events[0].participants.length,e.participants.length);
 });
+
+test('a collaborator lock stops a pending edit until the event is unlocked',async()=>{
+ const data=setup(),event=data.events[0],remote=server(data);
+ const change={type:'person-note',eventId:event.id,personId:event.participants[0].id,note:'Keep this draft'};
+ const viewer=new AttendanceQueue({...data,preferences:{...data.preferences,autoSave:false}},0,body=>remote.send(body),()=>{});
+ viewer.enqueue(change);
+ const owner=new AttendanceQueue(data,0,body=>remote.send(body),()=>{});
+ owner.enqueueImmediate({type:'set-event-lock',eventId:event.id,scope:'event',locked:true});
+ assert.equal(owner.data.events[0].familyLocked,true);
+ assert.equal(await owner.flush(),true);
+ viewer.setBase(remote.data,remote.revision);
+ assert.match(viewer.snapshot().error,/Locked/);
+ assert.equal(viewer.snapshot().pending,1);
+ assert.notEqual(viewer.data.events[0].participants[0].note,change.note);
+ owner.enqueueImmediate({type:'set-event-lock',eventId:event.id,scope:'event',locked:false});
+ assert.equal(await owner.flush(),true);
+ viewer.setBase(remote.data,remote.revision);
+ viewer.retry();
+ assert.equal(await viewer.flush(),true);
+ assert.equal(remote.data.events[0].participants[0].note,change.note);
+});

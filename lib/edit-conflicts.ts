@@ -40,6 +40,7 @@ export function editTarget(data:Data,a:Action):unknown{
   case 'link-roster-person':return {exists:!!r,people:r?.people.map(p=>p.id),removed:r?.removedPeople?.map(p=>p.id),source:data.personIds?Object.entries(data.personIds).find(([,uid])=>uid===String(a.uid).toUpperCase())??null:null};
   case 'add-roster-people':return {exists:!!r};
   case 'create-event':return {exists:!!r,value:r?.people??null};
+  case 'set-event-lock':{const target=a.scope==='event'&&e?.parentEventId?data.events.find(item=>item.id===e.parentEventId):e;return {exists:!!target,archived:target?.archivedAt??null,locked:!!(a.scope==='event'?target?.familyLocked:target?.locked)};}
   case 'create-subevent':case 'duplicate-event':case 'add-event-people':return value(null);
   case 'archive-event':case 'restore-event':case 'delete-archived-event':return data.events.filter(x=>x.id===(e?.parentEventId||e?.id)||x.parentEventId===(e?.parentEventId||e?.id));
   case 'update-profile':return data.profile??null;

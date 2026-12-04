@@ -1990,3 +1990,8 @@ html.resizing-table-column,html.resizing-table-column *{cursor:col-resize!import
 textarea:not([data-text-overflow]){overflow-y:hidden!important}
 textarea[data-text-overflow]{overflow-y:auto!important}
 :is(.attendance-row,.roster-record-page,.mobile-note-label) .inline-person-note{line-height:18px;padding-block:5px;box-sizing:border-box}
+
+.locked-event-title{display:flex;align-items:center;gap:.2em}
+.record-lock-icon{display:inline-flex;align-items:center;vertical-align:middle;flex:none}
+.subevent-tabs .record-lock-icon{margin-inline-start:.3em}
+.locked-event-title>.record-lock-icon{opacity:.55}

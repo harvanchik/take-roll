@@ -1,5 +1,5 @@
 {
-  "reviewedAt": "2026-12-03T23:09:44.661Z",
-  "note": "Showed textarea scrollbars only when entered text exceeds a full line and the available height. Presentation only.",
-  "digest": "4ae14816fda35d7e77ac9ad1c4d013a77784e3166867cc6f9698c9a99df9c87b"
+  "reviewedAt": "2026-12-04T18:31:31.767Z",
+  "note": "Muted and reduced the event lock icon and hid redundant subevent lock indicators. Presentation only.",
+  "digest": "43dc4cfe4dc8d326dbe47a46d17a599ffe3d9281b3b6f64f132aee41663bb77d"
 }

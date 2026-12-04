@@ -1,6 +1,6 @@
 'use client';
 import {useEffect} from 'react';
-import {columnResizePair,resizeColumnTitle,tableColumnRule,type ColumnRole} from '../lib/table-column-widths';
+import {columnResizePair,removedTableWidths,resizeColumnTitle,tableColumnRule,type ColumnRole} from '../lib/table-column-widths';
 const storageKey='take-roll.table-widths.v2';
 type Widths=Record<string,Record<string,number>>;
 /** Shared browser-only sizing for both CSS-grid and semantic tables. */
@@ -8,9 +8,12 @@ export default function TableColumnResizing(){useEffect(()=>{
  let widths:Widths={};try{const saved=JSON.parse(localStorage.getItem(storageKey)||'{}');if(saved&&typeof saved==='object')widths=saved;}catch{}
  let frame=0;const known=new Map<Element,()=>void>(),signatures=new WeakMap<Element,string>();
  const previews=new Map<HTMLElement,number[]>();
+ const activeLayouts=new WeakMap<HTMLElement,number[]>();
+ const companions=new Map<HTMLElement,{source:HTMLElement;apply:(widths:number[])=>void}>();
  const resets=new Map<HTMLElement,{key:string;reset:()=>void}>();
  const scan=()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(()=>{
  for(const [cell,detach] of known)if(!cell.isConnected){detach();known.delete(cell);}
+ for(const header of companions.keys())if(!header.isConnected)companions.delete(header);
  for(const header of resets.keys())if(!header.isConnected)resets.delete(header);
  document.querySelectorAll<HTMLElement>('.table-label,.roster-table-head,.csv-preview-head,table thead tr').forEach(header=>{
   if(header.closest('.settings-attendance-preview,.app-calendar,[role="grid"]'))return;
@@ -26,7 +29,14 @@ export default function TableColumnResizing(){useEffect(()=>{
   const kind=native?(table.closest('.comparison-table-scroll')?'overview':table.closest('.compare-table-scroll')?'compare':table.closest('.person-attendance-table-scroll')?'record':'table'):header.matches('.roster-table-head')?'roster':'roll-call';
   const rollCall=header.matches('.table-label')&&table.matches('.attendance-table-scroll');
   const key=(rollCall?'roll-call-v2':header.matches('.csv-preview-head')?'csv':table.classList.contains('removed-roster-table')?'removed-roster':kind)+':'+ids.join('|');if(signatures.has(header)&&signatures.get(header)!==key){cells.forEach(cell=>{known.get(cell)?.();known.delete(cell);});if(!native)table.querySelectorAll<HTMLElement>('.table-label,.row-main,.roster-table-head,.roster-person-main,.csv-preview-row').forEach(row=>{row.style.removeProperty('grid-template-columns');row.style.removeProperty('min-width');});}signatures.set(header,key);const saved=widths[key];
+  const removedRoster=table.classList.contains('removed-roster-table');
+  const source=removedRoster
+   ?table.closest('.roster-record-page')?.querySelector<HTMLElement>(':scope > .roster-rows-scroll > .roster-table-head')
+   :rollCall&&table.classList.contains('removed-table')
+    ?table.closest('.roll-call-panel')?.querySelector<HTMLElement>(':scope > .attendance-table-scroll:not(.removed-table) > .table-label')
+    :null;
   resets.set(header,{key,reset:()=>{
+   activeLayouts.delete(header);
    if(native){
     table.querySelector('colgroup[data-resize-columns]')?.remove();
     delete table.dataset.columnsResized;
@@ -41,18 +51,42 @@ export default function TableColumnResizing(){useEffect(()=>{
      }
     });
    }
+   for(const [target,link] of companions)if(link.source===header)resets.get(target)?.reset();
   }});
   const apply=(values:number[])=>{
 
    if(native){table.dataset.columnsResized='true';table.style.tableLayout='fixed';table.style.width=values.reduce((a,b)=>a+b,0)+'px';table.style.minWidth='100%';let group=table.querySelector<HTMLTableColElement>('colgroup[data-resize-columns]');if(!group){group=document.createElement('colgroup');group.dataset.resizeColumns='true';table.insertBefore(group,table.firstChild);}while(group.children.length<values.length)group.appendChild(document.createElement('col'));[...group.children].forEach((col,i)=>(col as HTMLElement).style.width=values[i]+'px');}
    else{const tracks=values.map(v=>v+'px').join(' '),style=getComputedStyle(header),gap=parseFloat(style.columnGap)||0,padding=(parseFloat(style.paddingLeft)||0)+(parseFloat(style.paddingRight)||0);table.querySelectorAll<HTMLElement>(header.matches('.csv-preview-head')?'.csv-preview-row':header.matches('.roster-table-head')?'.roster-table-head,.roster-person-main':'.table-label,.row-main').forEach(row=>{row.style.setProperty('grid-template-columns',tracks,'important');if(table.classList.contains('removed-roster-table'))[...row.children].filter(child=>getComputedStyle(child).display!=='none').forEach((child,i)=>{const el=child as HTMLElement;el.style.setProperty('grid-column',String(i+1),'important');el.style.setProperty('grid-row','1','important');el.style.setProperty('margin-right','0','important');el.style.setProperty('width','auto','important');});row.style.setProperty('min-width',values.reduce((a,b)=>a+b,0)+gap*(values.length-1)+padding+'px','important');});}
   };
+  if(source){
+   for(const cell of cells){known.get(cell)?.();known.delete(cell);}
+   const timestamp=removedRoster?95:0;
+   const notes=removedRoster?ids.indexOf('notes'):-1;
+   const gap=parseFloat(getComputedStyle(header).columnGap)||0;
+   const sync=(values:number[])=>{
+    const expected=cells.length-(timestamp?1:0);
+    if(values.length!==expected){resets.get(header)?.reset();return;}
+    const tools=removedRoster?values.at(-1)!:parseFloat(getComputedStyle(table).getPropertyValue('--row-tools-width'))||values.at(-1)!;
+    apply(removedTableWidths(values,notes,timestamp,gap,tools));
+   };
+   companions.set(header,{source,apply:sync});
+   const widths=activeLayouts.get(source);
+   if(widths)sync(widths);
+   else resets.get(header)?.reset();
+   return;
+  }
+  if(companions.delete(header))resets.get(header)?.reset();
+  const applyLayout=(values:number[])=>{
+   apply(values);
+   activeLayouts.set(header,values);
+   for(const [target,link] of companions)if(target.isConnected&&link.source===header)link.apply(values);
+  };
   const viewport= native?table.parentElement??table:table;
   const visibleWidth=viewport.clientWidth;
   const restored=saved&&saved.available===visibleWidth?ids.map(id=>saved[id]):null;
   const preview=previews.get(header);
-  if(preview)apply(preview);
-  else if(restored&&restored.every(value=>Number.isFinite(value)&&value>=0))apply(restored);
+  if(preview)applyLayout(preview);
+  else if(restored&&restored.every(value=>Number.isFinite(value)&&value>=0))applyLayout(restored);
   else if(saved)resets.get(header)?.reset();
   cells.forEach((cell,column)=>{
    const pair=columnResizePair(columns,column);
@@ -112,7 +146,7 @@ export default function TableColumnResizing(){useEffect(()=>{
      next.preventDefault();
      values=resizeColumnTitle(initial,rules,pair,delta);
      previews.set(header,values);
-     apply(values);
+     applyLayout(values);
     };
     const cleanup=()=>{
      window.removeEventListener('pointermove',move);
@@ -127,7 +161,7 @@ export default function TableColumnResizing(){useEffect(()=>{
     const cancel=()=>{
      if(initial){
       const prior=widths[key];
-      if(prior?.available===available)apply(initial);
+      if(prior?.available===available)applyLayout(initial);
       else resets.get(header)?.reset();
      }
      cleanup();
@@ -180,7 +214,12 @@ export default function TableColumnResizing(){useEffect(()=>{
   });
   if(!visible.length)return;
   event.preventDefault();
-  for(const [,entry] of visible){delete widths[entry.key];entry.reset();}
+  for(const [header,entry] of visible){
+   const source=companions.get(header)?.source;
+   const owner=source?resets.get(source)??entry:entry;
+   delete widths[owner.key];
+   owner.reset();
+  }
   try{localStorage.setItem(storageKey,JSON.stringify(widths));}catch{}
   scan();
  };

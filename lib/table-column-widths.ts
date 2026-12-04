@@ -42,3 +42,14 @@ export function tableColumnRule(heading:string,explicitId?:string,role?:ColumnRo
  const id=explicitId||(heading==='#'?'row-number':heading.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,''));
  return {id,role:role??(fixedIds.has(id)?'fixed':compactIds.has(id)?'compact':'flexible'),minimum:/^(full-name|last-name|pronunciation|notes?|event)$/.test(id)?100:60};
 }
+
+/** Leave the shared column starts intact while fitting the removed-only timestamp beside Notes. */
+export function removedTableWidths(widths:number[],notesIndex:number,timestampWidth:number,gap:number,toolsWidth:number){
+ const next=[...widths];
+ next[next.length-1]=toolsWidth;
+ if(notesIndex>=0&&timestampWidth>0){
+  next[notesIndex]=Math.max(60,next[notesIndex]-timestampWidth-gap);
+  next.splice(notesIndex+1,0,timestampWidth);
+ }
+ return next;
+}

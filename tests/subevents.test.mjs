@@ -40,3 +40,36 @@ test('every other week and twice a month produce distinct schedules',async()=>{
  assert.deepEqual(weeklySubeventDates('2026-11-04','2026-12-05',[1,3],10,'biweekly'),['2026-11-04','2026-11-16','2026-11-18','2026-11-30','2026-12-02']);
  assert.deepEqual(weeklySubeventDates('2026-11-04','2026-12-16',[],10,'semimonthly'),['2026-11-15','2026-12-01','2026-12-15']);
 });
+
+test('event and subevent locks are independent and preserve attendance and archive behavior',async()=>{
+ const {eventIsLocked}=await import('../lib/model.ts');
+ let data=setup();
+ const root=data.events[0].id;
+ data=applyAction(data,{type:'create-subevent',eventId:root,name:'Next',date:'2026-10-22'});
+ const child=data.events.at(-1).id,personId=data.events[0].participants[0].id;
+ const lock=(eventId,scope,locked)=>{data=applyAction(data,{type:'set-event-lock',eventId,scope,locked});};
+ lock(root,'subevent',true);
+ assert.equal(eventIsLocked(data.events[0],data.events),true);
+ assert.equal(eventIsLocked(data.events.at(-1),data.events),false);
+ data=applyAction(data,{type:'status',eventId:child,personId,status:'Present'});
+ assert.throws(()=>applyAction(data,{type:'remove-family-person',eventId:child,personId}),/Unlock/);
+ assert.throws(()=>applyAction(data,{type:'add-event-people',eventId:child,names:'Example Person',scope:'all'}),/Unlock/);
+ lock(child,'event',true);
+ for(const action of [
+  {type:'status',status:'Absent'},{type:'person-note',note:'Changed'},
+  {type:'person-flag',flag:'flagged'},{type:'event-note',note:'Changed'},
+  {type:'delete-subevent',restoreId:'test'},{type:'create-subevent',name:'Extra',date:'2026-11-03'},
+  {type:'attendance-state',status:'Absent',historyIntent:'undo'}
+ ])assert.throws(()=>applyAction(data,{...action,eventId:child,personId}),/Locked/);
+ data=applyAction(data,{type:'update-event-settings',eventId:root,settings:{testOnly:true}});
+ assert.equal(data.events[0].settings.testOnly,true);
+ assert.ok(data.events.every(event=>!event.archivedAt));
+ data=applyAction(data,{type:'archive-event',eventId:root});
+ data=applyAction(data,{type:'restore-event',eventId:root});
+ lock(root,'event',false);
+ assert.equal(eventIsLocked(data.events[0],data.events),true);
+ assert.equal(eventIsLocked(data.events.at(-1),data.events),false);
+ assert.equal(data.events.at(-1).participants[0].status,'Present');
+ lock(root,'subevent',false);
+ assert.equal(eventIsLocked(data.events[0],data.events),false);
+});
