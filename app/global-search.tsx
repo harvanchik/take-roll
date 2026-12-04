@@ -1,4 +1,5 @@
 'use client';
+import SearchClear from './search-clear';
 import {useEffect,useId,useMemo,useRef,useState} from 'react';
 import {Search,UserRound,Users,CalendarDays,Layers,File,History} from 'lucide-react';
 import Modal from './modal';
@@ -28,7 +29,7 @@ export default function GlobalSearch({data,owner,onNavigate}:{data:Data;owner:st
   <div className="global-search-input"><Search size={17}/><input ref={input} autoFocus aria-label="Search The App" role="combobox" aria-autocomplete="list" aria-expanded="true" aria-controls={id} aria-activedescendant={results.length?id+'-'+selected:undefined} placeholder="Search…" maxLength={200} value={query} onChange={event=>{setQuery(event.target.value);setActive(0);}} onKeyDown={event=>{
    if(event.key==='ArrowDown'||event.key==='ArrowUp'){event.preventDefault();if(results.length)setActive((selected+(event.key==='ArrowDown'?1:-1)+results.length)%results.length);}
    if(event.key==='Enter'){event.preventDefault();if(results[selected])choose(results[selected]);}
-  }}/></div>
+  }}/><SearchClear value={query} onClear={()=>{setQuery("");setActive(0);}}/></div>
   <div id={id} role="listbox" aria-label={query.trim()?'Search Results':'Recent Searches'} className="global-search-results">{results.map((item,index)=>{const Icon=query.trim()?icons[item.kind]:History;return <button type="button" role="option" id={id+'-'+index} aria-selected={selected===index} tabIndex={-1} key={item.key} onMouseEnter={()=>setActive(index)} onClick={()=>choose(item)}><Icon size={17}/><span><strong>{item.label}{item.uid&&<span className="global-search-person-id">{item.uid}</span>}{item.testOnly&&<span className="global-search-test-only">Test Only</span>}</strong><small>{item.detail}</small></span></button>;})}</div>
   {!results.length&&<div className="global-search-empty" role="status">{query.trim()?'No results':'No recent searches'}</div>}
  </Modal>;

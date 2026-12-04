@@ -3,16 +3,16 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {createRequire} from 'node:module';
 import {dirname} from 'node:path';
-import {archiveExpiresAt,validateOrganization,defaultOrganization,purgeExpiredArchives} from '../lib/workspace-settings.ts';
+import {archiveDaysRemaining,archiveExpiresAt,validateOrganization,defaultOrganization,purgeExpiredArchives} from '../lib/workspace-settings.ts';
 const require=createRequire(import.meta.url),{build}=require(require.resolve('esbuild',{paths:[dirname(require.resolve('wrangler/package.json'))]}));
 await build({entryPoints:['app/settings-panel.tsx'],bundle:true,platform:'node',format:'esm',jsx:'automatic',packages:'external',outfile:'.sites-runtime/settings-preview-test.mjs'});
 const {default:Panel}=await import('../.sites-runtime/settings-preview-test.mjs');const {createElement}=await import('react'),{renderToStaticMarkup}=await import('react-dom/server');
 const render=(organization={},role='admin')=>renderToStaticMarkup(createElement(Panel,{data:{events:[],rosters:[],organization:{...defaultOrganization,...organization}},account:{name:'Alex',email:'test@example.test',organizationRole:role},busy:false,onAction:async()=>true}));
 test('all five retention periods validate and shorter periods expire exactly at their boundaries',()=>{
- for(const [value,days] of [['1d',1],['7d',7],['30d',30]]){assert.equal(validateOrganization({...defaultOrganization,archiveRetention:value}).archiveRetention,value);assert.equal(archiveExpiresAt('2026-10-01T12:00:00Z',value).toISOString(),new Date(Date.parse('2026-10-01T12:00:00Z')+days*86400000).toISOString());}
+ for(const [value,days] of [['1d',1],['7d',7],['30d',30]]){assert.equal(validateOrganization({...defaultOrganization,archiveRetention:value}).archiveRetention,value);assert.equal(archiveExpiresAt('2026-10-01T12:00:00Z',value).toISOString(),new Date(Date.parse('2026-10-01T23:59:00Z')+days*86400000).toISOString());}
  for(const value of ['3m','6m'])assert.equal(validateOrganization({...defaultOrganization,archiveRetention:value}).archiveRetention,value);
  assert.throws(()=>validateOrganization({...defaultOrganization,archiveRetention:'12m'}));
- const data={events:[{id:'root',archivedAt:'2026-10-01T12:00:00Z'},{id:'child',parentEventId:'root'}],organization:{...defaultOrganization,archiveRetention:'1d'}};assert.equal(purgeExpiredArchives(data,Date.parse('2026-10-02T11:59:59Z')).events.length,2);assert.equal(purgeExpiredArchives(data,Date.parse('2026-10-02T12:00:00Z')).events.length,0);
+ const data={events:[{id:'root',archivedAt:'2026-10-01T12:00:00Z'},{id:'child',parentEventId:'root'}],organization:{...defaultOrganization,archiveRetention:'1d'}};assert.equal(purgeExpiredArchives(data,Date.parse('2026-10-02T23:58:59Z')).events.length,2);assert.equal(purgeExpiredArchives(data,Date.parse('2026-10-02T23:59:00Z')).events.length,0);
  assert.equal(defaultOrganization.archiveRetention,'30d');
 });
 test('retention is an accessible discrete slider with five title-case choices',()=>{
@@ -89,4 +89,11 @@ test('personal preferences stay in four compact groups with current choices and 
  const groups=[...panel.matchAll(/<h3>([^<]+)<\/h3>/g)].map(match=>match[1]);assert.deepEqual(groups,['Appearance','Navigation &amp; Tables','Dates &amp; Time','Editing &amp; Shortcuts']);
  for(const label of ['Table Density','Default Event View','Starting Page','Date Format','Time Format','Time Zone','Sidebar','Reduce Motion','Confirm Bulk Attendance Changes','Show Keyboard Shortcut Hints','Show Person IDs In Roll Call'])assert.ok(panel.includes(label),label);
  assert.equal((html.match(/class="primary settings-save-all"/g)||[]).length,1);assert.ok(!panel.includes('Save Preferences'));assert.ok(!panel.includes('Remember Search &amp; Filters'));
+});
+
+test('archive countdown uses the same calendar day as the expiration cutoff',()=>{
+ const expires=archiveExpiresAt('2026-01-31T23:45:00Z','3m');
+ assert.equal(expires.toISOString(),'2026-04-30T23:59:00.000Z');
+ assert.equal(archiveDaysRemaining(expires,Date.parse('2026-04-29T23:59:59Z')),1);
+ assert.equal(archiveDaysRemaining(expires,Date.parse('2026-04-30T00:00:00Z')),0);
 });

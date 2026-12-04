@@ -32,8 +32,24 @@ export function validatePreferences(input:Preferences):Preferences{
 export function profileName(profile?:Profile,fallback=''){return profile?[profile.preferredName||profile.firstName,profile.lastName].filter(Boolean).join(' ')||fallback:fallback;}
 export function profileInitials(name:string){return name.trim().split(/\s+/u).filter(Boolean).slice(0,2).map(part=>Array.from(part)[0]).join('').toLocaleUpperCase()||'U';}
 export function archiveExpiresAt(archivedAt:string,retention:ArchiveRetention):Date{
- const date=new Date(archivedAt);if(['1d','7d','30d'].includes(retention))return new Date(date.getTime()+({ '1d':1,'7d':7,'30d':30 }[retention as '1d'|'7d'|'30d'])*86400000);
- const day=date.getUTCDate();date.setUTCDate(1);date.setUTCMonth(date.getUTCMonth()+(retention==='3m'?3:6));const end=new Date(Date.UTC(date.getUTCFullYear(),date.getUTCMonth()+1,0)).getUTCDate();date.setUTCDate(Math.min(day,end));return date;
+ const date=new Date(archivedAt);
+ const dayCount={ '1d':1,'7d':7,'30d':30 } as const;
+ if(retention==='1d'||retention==='7d'||retention==='30d'){
+  date.setUTCDate(date.getUTCDate()+dayCount[retention]);
+ }else{
+  const day=date.getUTCDate();
+  date.setUTCDate(1);
+  date.setUTCMonth(date.getUTCMonth()+(retention==='3m'?3:6));
+  const end=new Date(Date.UTC(date.getUTCFullYear(),date.getUTCMonth()+1,0)).getUTCDate();
+  date.setUTCDate(Math.min(day,end));
+ }
+ date.setUTCHours(23,59,0,0);
+ return date;
+}
+
+export function archiveDaysRemaining(expires:Date,now=Date.now()):number{
+ const dayMs=86400000;
+ return Math.max(0,Math.floor(expires.getTime()/dayMs)-Math.floor(now/dayMs));
 }
 export function purgeExpiredArchives<T extends {events:Array<{id:string;parentEventId?:string;archivedAt?:string|null}>;organization?:Partial<OrganizationSettings>}>(data:T,now=Date.now()):T{
  const retention=organizationSettings(data.organization).archiveRetention;

@@ -1706,7 +1706,7 @@ button.person-id{cursor:pointer}
 .roster-record-page>.roster-rows-scroll:not(.removed-roster-table)>.roster-table-head,.roster-record-page>.roster-rows-scroll:not(.removed-roster-table) .roster-person-main,.roster-record-page .removed-roster-table.roster-rows-scroll .roster-table-head,.roster-record-page .removed-roster-table.roster-rows-scroll .roster-person-main{grid-template-columns:28px 170px 240px repeat(5,70px) minmax(250px,1fr) 120px;min-width:1232px}.roster-record-page .roster-pronunciations{flex-wrap:nowrap}.roster-record-page .roster-pronunciations>span{white-space:nowrap}
 
 /* Compact identity tracks stay stable while notes use the remaining space. */
-.roster-record-page>.roster-rows-scroll:not(.removed-roster-table)>.roster-table-head,.roster-record-page>.roster-rows-scroll:not(.removed-roster-table) .roster-person-main,.roster-record-page .removed-roster-table.roster-rows-scroll .roster-table-head,.roster-record-page .removed-roster-table.roster-rows-scroll .roster-person-main{grid-template-columns:28px 170px 170px repeat(5,60px) minmax(140px,1fr) 120px;min-width:1042px}.roster-record-page .removed-roster-table .roster-person-note,.roster-record-page .removed-roster-table .roster-table-head>span:nth-child(9){margin-right:100px}.roster-record-page .removed-roster-table .roster-removed-date,.roster-record-page .removed-roster-table .roster-table-head>span:nth-child(10){width:95px}.person-marquee{display:block;min-width:0;max-width:100%;white-space:nowrap!important;overflow:hidden!important;text-overflow:clip!important;scrollbar-width:none;scroll-behavior:auto!important}.person-marquee::-webkit-scrollbar{display:none}.roster-name-line>strong{min-width:0;flex:1}.roster-pronunciations.person-marquee{display:flex;flex-wrap:nowrap}.roster-pronunciations.person-marquee>span{flex:none}.attendance-person-link{min-width:0;max-width:100%}.person-attendance-page .page-heading>div{min-width:0;max-width:100%}
+.roster-record-page>.roster-rows-scroll:not(.removed-roster-table)>.roster-table-head,.roster-record-page>.roster-rows-scroll:not(.removed-roster-table) .roster-person-main,.roster-record-page .removed-roster-table.roster-rows-scroll .roster-table-head,.roster-record-page .removed-roster-table.roster-rows-scroll .roster-person-main{grid-template-columns:28px 170px 170px repeat(5,60px) minmax(140px,1fr) 120px;min-width:1042px}.roster-record-page .removed-roster-table .roster-person-note,.roster-record-page .removed-roster-table .roster-table-head>span:nth-child(9){margin-right:100px}.roster-record-page .removed-roster-table .roster-removed-date,.roster-record-page .removed-roster-table .roster-table-head>span:nth-child(10){width:95px}.person-marquee{display:block;min-width:0;max-width:100%;white-space:nowrap!important;overflow:hidden!important;text-overflow:clip!important;scrollbar-width:none;scroll-behavior:auto!important}.person-marquee::-webkit-scrollbar{display:none}.roster-name-line>strong{min-width:0;flex:1}.roster-pronunciation-text.person-marquee{display:flex;flex-wrap:nowrap}.roster-pronunciation-text.person-marquee>span{flex:none}.attendance-person-link{min-width:0;max-width:100%}.person-attendance-page .page-heading>div{min-width:0;max-width:100%}
 
 .report-preview-heading>span{font-size:12px}.report-heading-count{font:400 12px Inter,Arial,sans-serif;opacity:.7}.report-visual-title p{overflow-wrap:anywhere}
 
@@ -1734,11 +1734,11 @@ button.person-id{cursor:pointer}
 .save-dock.save-error strong,.save-dock.save-error small{display:inline;white-space:nowrap;max-width:none;font-size:10px;line-height:1.4}
 .save-dock.save-error small{overflow:hidden;text-overflow:ellipsis;min-width:0}
 @media(max-width:760px){.save-dock.save-error{max-width:calc(100vw - 20px)}.save-dock.save-error strong{display:none}.save-dock.save-error .small{padding:4px 5px;font-size:9px}.save-dock.save-error{gap:5px}}
-.expanded-note-input{position:relative;min-width:0;width:100%}.expanded-note-input>.inline-person-note{padding-right:32px!important}.expanded-note-input>.expand-note{position:absolute;right:3px;top:50%;transform:translateY(-50%);width:26px;height:26px;padding:4px}.expanded-note-editor{display:block;width:100%;min-height:280px;max-height:60vh;resize:vertical;line-height:1.6}.expanded-note-modal{width:min(620px,calc(100vw - 32px))}
+.expanded-note-input{position:relative;min-width:0;width:100%}.expanded-note-input>.inline-person-note{padding-right:38px!important}.expanded-note-input>.expand-note{position:absolute;right:3px;top:50%;transform:translateY(-50%);width:26px;height:26px;padding:4px}.expanded-note-editor{display:block;width:100%;min-height:280px;max-height:60vh;resize:vertical;line-height:1.6}.expanded-note-modal{width:min(620px,calc(100vw - 32px))}
 /* Use the textarea's grid area to center the expand control exactly. */
 .expanded-note-input{display:grid;align-items:center}
 .expanded-note-input>.inline-person-note{grid-area:1/1;display:block;margin:0}
-.expanded-note-input>.expand-note{grid-area:1/1;position:relative;top:auto;right:auto;transform:none;justify-self:end;align-self:center;margin:0 3px 0 0;width:26px;height:26px;min-height:26px}
+.expanded-note-input>.expand-note{grid-area:1/1;position:relative;top:auto;right:auto;transform:none;justify-self:end;align-self:center;margin:0 10px 0 0;width:26px;height:26px;min-height:26px}
 .app-modal.expanded-note-modal{width:min(775px,calc(100vw - 32px))}
 .app-modal.expanded-note-modal .expanded-note-editor{height:140px;min-height:70px;max-height:70vh;resize:vertical;box-sizing:border-box}
 /* A 32px desktop note must fit one line including padding and borders. */
@@ -1808,9 +1808,8 @@ table[data-columns-resized=true]>thead>tr>th,table[data-columns-resized=true]>tb
 [data-table-header-scroll=true]::-webkit-scrollbar:vertical{background:linear-gradient(to bottom,var(--table-header-scroll-background,var(--panel)) 0 calc(var(--table-header-scroll-inset,0px) - 1px),var(--border) calc(var(--table-header-scroll-inset,0px) - 1px) var(--table-header-scroll-inset,0px),var(--scroll-track) var(--table-header-scroll-inset,0px) 100%)}
 
 
-.subevent-count-badge{display:inline-flex;align-items:center;justify-content:center;flex:none;width:1.25em;height:1.25em;min-width:1.25em;font-size:inherit;line-height:1;background:#315b78;color:#fff;font-variant-numeric:tabular-nums;vertical-align:middle;border-radius:0}.recent-meta time{margin-right:0}.recent-meta .subevent-count-badge{margin-right:auto}.event-card p .subevent-count-badge{margin-left:3px}.event-options-popup{width:max-content;min-width:154px}
+.subevent-count-badge{display:inline-grid!important;place-items:center;flex:none;min-inline-size:1.25em;block-size:1.25em;padding:0 2px;box-sizing:border-box;background:#315c7b;color:#fff!important;font-size:inherit;line-height:1;font-weight:600;font-variant-numeric:tabular-nums;vertical-align:middle;border:0;border-radius:0}.recent-meta time{margin-right:0}.recent-meta .subevent-count-badge{margin-right:auto}.event-card p .subevent-count-badge{margin-left:4px}.event-options-popup{width:max-content;min-width:154px}
 
-.subevent-count-badge{display:inline-flex!important;align-items:center;justify-content:center;flex:none;min-width:1.1em;height:1.1em;padding:0 2px;box-sizing:border-box;background:#315c7b;color:#fff!important;font-size:inherit;line-height:1;font-weight:600;vertical-align:middle;border:0;border-radius:0}.recent-meta time{margin-right:0}.recent-meta .subevent-count-badge{margin-right:auto}.event-card p .subevent-count-badge{margin-left:4px}
 
 /* Column guides stay within their headers; broad invisible hit areas are easy to find. */
 .event-card-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}.event-card-heading h3{display:flex;align-items:center;gap:9px;flex:1;min-width:0;margin:0}.event-card-heading h3>svg{flex:none;color:var(--accent)}.event-card-title-text{min-width:0;flex:1}.event-card-heading>.tag{flex:none}.event-card-details{margin-top:8px}.archive-list-toolbar>.search-box{flex:1 1 100%;width:100%;max-width:none}.events-grid>.archive-card{cursor:pointer}.archive-card-footer{border-top:1px solid var(--border);margin-top:14px;padding-top:10px}.archive-card-footer>.archive-actions{margin-left:auto}.archive-card:focus-visible{outline:2px solid var(--accent);outline-offset:3px}.subevent-option.danger,.subevent-option.danger svg{color:var(--skin-danger)}
@@ -1976,3 +1975,18 @@ html.resizing-table-column,html.resizing-table-column *{cursor:col-resize!import
 .app-shell .event-note-tools:has(>.inline-event-note)>.overview-toggle{
  --app-action-height:var(--event-note-control-height);
 }
+
+.roster-record-page .roster-person-main>.roster-pronunciations{display:flex;align-items:center;gap:4px;min-width:0}
+.roster-pronunciation-text{display:flex;gap:8px;min-width:0;white-space:nowrap;overflow:hidden}
+.roster-pronunciation-text>span+span{border-inline-start:1px solid var(--border);padding-inline-start:8px}
+.roster-pronunciations>.pronunciation-audio{flex:none}
+
+.search-field-caption{font-family:var(--app-form-font);font-size:var(--app-label-font-size);font-weight:500;color:var(--text)}
+.person-attendance-filters>.person-history-search{display:grid;gap:5px;min-width:0}
+:is(.search-box,.global-search-input):has(>.search-clear){padding-inline-end:4px}
+:is(.search-box,.global-search-input)>input{flex:1;min-width:0}
+:is(.search-box,.global-search-input)>.search-clear{display:inline-grid;place-items:center;flex:none;align-self:center;width:24px;height:24px;min-width:24px;min-height:24px;padding:0}
+
+textarea:not([data-text-overflow]){overflow-y:hidden!important}
+textarea[data-text-overflow]{overflow-y:auto!important}
+:is(.attendance-row,.roster-record-page,.mobile-note-label) .inline-person-note{line-height:18px;padding-block:5px;box-sizing:border-box}
