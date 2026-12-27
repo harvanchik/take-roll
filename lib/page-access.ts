@@ -1,3 +1,4 @@
+import {nativeDestination} from './native-return';
 import {createAuthContext,type AuthConfig} from './supabase-auth';
 import {hasLegalAgreement} from './legal-agreement';
 import {safeSignInReturn} from './sign-in';
@@ -5,6 +6,9 @@ export const protectedPage=(path:string)=>{try{path=decodeURIComponent(path);}ca
 /** Run before rendering, so neither HTML nor RSC can contain a workspace preview. */
 export async function pageAccess(request:Request,config:AuthConfig&{DB?:D1Database}){
  const url=new URL(request.url);let path:string;try{path=decodeURIComponent(url.pathname).replace(/\/+/g,'/');}catch{return {response:new Response('Bad Request',{status:400})};}const api=/^\/api\/(attendance(?:\/live)?|organization|workspaces)\/?$/.test(path);
+ if(path==='/'&&request.method==='GET'&&!url.searchParams.has('auth_error')&&nativeDestination(request)){
+  return {response:new Response(null,{status:303,headers:{Location:'/auth/native-finish','Cache-Control':'private, no-store'}})};
+ }
  if(!api&&!protectedPage(path))return null;
  // Guest pages render only the browser-local shell. Protected APIs still require identity.
  if(!api&&url.searchParams.get('guest')==='1')return null;

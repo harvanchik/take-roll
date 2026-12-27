@@ -1,18 +1,15 @@
 'use client';
-import {useEffect,useRef,useState} from 'react';
+import {useEffect,useState} from 'react';
 import type {Dashboard} from '../../lib/developer-stats';
+import Modal from '../modal';
+import SignInOptions from '../sign-in-options';
 import ThemeToggle from '../theme-toggle';
 
 function Login({error}:{error:string}){
- const dialog=useRef<HTMLDialogElement>(null);
- useEffect(()=>{dialog.current?.showModal();},[]);
- return <dialog className="dev-login" ref={dialog} aria-labelledby="dev-heading" onCancel={()=>location.assign('/')}>
-  <header><h2 id="dev-heading">Developer Sign In</h2><a href="/" aria-label="Close">×</a></header>
-  <p>Use an approved account. Log out of the dashboard before opening a workspace.</p>
-  {error&&<p role="alert">{error}</p>}
-  {['Google','ChatGPT','Microsoft'].map(name=><a className="dev-provider" key={name}
-   href={(name==='ChatGPT'?'/auth/chatgpt':'/auth/sign-in/'+name.toLowerCase())+'?return_to=%2Fdev'}>Continue with {name}</a>)}
- </dialog>;
+ return <Modal title="Developer Sign In" className="dev-login" dirty={false} close={()=>location.assign('/')}>
+  {error&&<p className="auth-error" role="alert">{error}</p>}
+  <SignInOptions returnTo="/dev"/>
+ </Modal>;
 }
 const actions=['Status','Flag','Note','Event note','Event','Subevent','Membership','Archive','Event Settings','Event Lock','Subevent Lock','Order','Other edit'];
 function Overview({data}:{data:Dashboard}){
@@ -78,7 +75,7 @@ export default function DeveloperPortal(){
  return <main className="dev-page">
   <header><strong>Take Roll · Developer</strong><ThemeToggle/></header>
   {status==='loading'&&<p role="status">Checking access…</p>}
-  {status==='login'&&<Login error={query?.has('denied')?'This account does not have developer access.':query?.has('unavailable')?'Developer access is unavailable. Try again later.':''}/>}
+  {status==='login'&&<Login error={query?.has('retry')?'ChatGPT sign-in could not be verified. Please try again.':query?.has('denied')?'This account does not have developer access.':query?.has('unavailable')?'Developer access is unavailable. Try again later.':''}/>}
   {status==='error'&&<p role="alert">Dashboard unavailable. <a href="/dev">Retry</a> · <a href="/auth/sign-out">Log Out</a></p>}
   {data&&<>
    <header><h1>Usage overview</h1><a href="/auth/sign-out">Log Out</a></header>

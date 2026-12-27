@@ -2008,12 +2008,8 @@ textarea[data-text-overflow]{overflow-y:auto!important}
 .dev-page h1{font-size:clamp(28px,5vw,48px)}
 .dev-page h2{font-size:21px}
 .dev-page p,.dev-page small,.dev-log time{color:var(--muted);font-size:13px;line-height:1.6;margin:12px 0}
-.dev-login,.dev-page section,.dev-provider{background:var(--panel);border:1px solid var(--border);padding:18px;color:var(--text);min-width:0}
-.dev-login{margin:auto;width:min(400px,92vw);padding:24px}
-.dev-login::backdrop{background:#071524aa;backdrop-filter:blur(5px)}
-.dev-login [role=alert]{color:var(--danger,#cf514b)}
-.dev-provider{display:block;text-align:center;margin-top:10px;background:var(--skin-subtle);padding:12px}
-.dev-provider:hover{background:var(--skin-hover)}
+.dev-page section{background:var(--panel);border:1px solid var(--border);padding:18px;color:var(--text);min-width:0}
+.app-modal.dev-login{width:min(420px,92vw)}
 .dev-cards,.dev-split{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;font-size:13px}
 .dev-cards strong{display:block;font-size:32px;margin-top:8px}
 .dev-split{grid-template-columns:2fr 1fr;margin-top:10px}

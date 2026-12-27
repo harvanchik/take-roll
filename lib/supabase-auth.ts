@@ -1,8 +1,9 @@
+import {finishNativeReturn} from './native-return';
 import {developerToken,issueDeveloperSession,endDeveloperSession} from './developer';
 import {sameOriginMutation} from './request-security';
 import {createServerClient,parseCookieHeader,serializeCookieHeader,type CookieOptions} from '@supabase/ssr';
 import {nativeAttendanceAccount,type AttendanceAccount} from './owner-access';
-import {safeSignInReturn,ORIGINAL_SITE_ORIGIN,signInHref} from './sign-in';
+import {safeSignInReturn,ORIGINAL_SITE_ORIGIN} from './sign-in';
 import type {User} from '@supabase/supabase-js';
 
 export type AuthConfig={SUPABASE_URL?:string;SUPABASE_PUBLISHABLE_KEY?:string;DB?:D1Database};
@@ -85,7 +86,7 @@ export async function startProviderSignIn(request:Request,config:AuthConfig,prov
   ...(provider==='azure'?{scopes:'email'}:{}),queryParams:{prompt:'select_account'},
  }});
  if(error||!data.url||new URL(data.url).origin!==new URL(config.SUPABASE_URL!).origin)return context.finish(authError(origin,'signin'));
- return context.finish(authRedirect(data.url));
+ return finishNativeReturn(context.finish(authRedirect(data.url)));
 }
 
 export async function completeProviderSignIn(request:Request,config:AuthConfig){
@@ -118,17 +119,16 @@ function nativeAuthOrigin(request:Request){
 export async function startChatGPTSignIn(request:Request,config:AuthConfig){
  sameOriginMutation(request);
  const context=createAuthContext(request,config),origin=nativeAuthOrigin(request),next=safeSignInReturn(new URL(request.url).searchParams.get('return_to')||'/events');
- await context.clear();
  if(developerToken(request))return authRedirect('/dev');
+ await context.clear();
+ const target=origin+'/signin-with-chatgpt?return_to=%2Fauth%2Fnative-finish';
  if(next==='/dev'){
   context.selectSignedOut();
-  const response=context.finish(authRedirect(origin+'/signin-with-chatgpt?return_to=%2Fauth%2Fdev-finish'));
+  const response=context.finish(authRedirect(target));
   response.headers.append('Set-Cookie',serializeCookieHeader('__Host-dev-pending','1',{path:'/',secure:true,httpOnly:true,sameSite:'lax',maxAge:600}));
-  return response;
+  return finishNativeReturn(response,next);
  }
- // Enter the Sites-owned flow on the same host as the visitor.
- const target=origin+signInHref(next);
- return context.finish(authRedirect(target));
+ return finishNativeReturn(context.finish(authRedirect(target)),next==='/'?'/events':next);
 }
 
 export async function signOut(request:Request,config:AuthConfig){
@@ -137,6 +137,7 @@ export async function signOut(request:Request,config:AuthConfig){
  await context.clear();
  context.selectSignedOut();
  const response=context.finish(authRedirect(origin+'/'));
+ finishNativeReturn(response);
  await endDeveloperSession(config.DB,request,response);
  return response;
 }
