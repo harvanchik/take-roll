@@ -49,7 +49,7 @@ export default function SignedOutLanding({returnTo,initialStats=null}:{returnTo:
    <section className="landing-use-cases" id="use-cases" aria-labelledby="use-cases-title"><h2 id="use-cases-title">Built for Your Group</h2><p>Keep attendance organized for any group, from workplaces and volunteer programs to clubs, classes, and community activities. Manage separate rosters and events, with subevents for individual meetings or sessions.</p><p><a href="/attendance-guide">How to take attendance online →</a></p></section><CommunityStats initialStats={initialStats}/>
    <LandingPreview/>
    <section className="landing-faq auth-card" id="faq" aria-labelledby="faq-title"><h2 id="faq-title">Frequently Asked Questions</h2>{landingFaqs.map(({question,answer})=><details key={question}><summary><h3>{question}</h3></summary><p>{answer}</p></details>)}<p className="landing-faq-links">Read our <a href="/legal/privacy">Privacy Policy</a> and <a href="/legal/data-processing">Data Processing Terms</a>, or <a href="/events?guest=1">try guest mode</a>.</p></section>
-  </main><footer className="auth-footer"><LegalLinks/><p>© <CurrentYear/> Jake Harvanchik. All Rights Reserved. Proprietary Software.</p></footer>
+  </main><footer className="auth-footer"><LegalLinks developer/><p>© <CurrentYear/> Jake Harvanchik. All Rights Reserved. Proprietary Software.</p></footer>
   {showBackToTop&&<button type="button" className="landing-back-to-top" aria-label="Back to top" title="Back to top" onClick={()=>window.scrollTo({top:0,behavior:reducedMotion()?'instant':'smooth'})}><ArrowUp size={20}/></button>}
  </div>;
 }

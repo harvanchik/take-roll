@@ -14,7 +14,7 @@ import OrganizationMembers,{type SettingsAccount} from './organization-members';
 export const RETENTION_OPTIONS:Array<{value:ArchiveRetention;label:string}>=[{value:'1d',label:'1 Day'},{value:'7d',label:'1 Week'},{value:'30d',label:'30 Days'},{value:'3m',label:'3 Months'},{value:'6m',label:'6 Months'}];
 type Section='profile'|'preferences'|'organization';
 const sections=[{id:'profile',label:'Profile',Icon:UserRound},{id:'preferences',label:'Preferences',Icon:SlidersHorizontal},{id:'organization',label:'Organization',Icon:Building2}] as const;
-export default function SettingsPanel({data,account,busy,onAction,onDirtyChange,guest=false}:{data:Data;account:SettingsAccount;busy:boolean;guest?:boolean;onDirtyChange:(dirty:boolean)=>void;onAction:(action:Record<string,unknown>)=>Promise<unknown>}){
+export default function SettingsPanel({data,account,busy,onAction,onDirtyChange,section:controlledSection,onSectionChange,guest=false}:{data:Data;account:SettingsAccount;busy:boolean;guest?:boolean;section?:Section;onSectionChange?:(section:Section)=>void;onDirtyChange:(dirty:boolean)=>void;onAction:(action:Record<string,unknown>)=>Promise<unknown>}){
  const parts=(account.name||'').split(' '),admin=account.organizationRole!=='member';
  const profileDraft=useValueDraft(data.profile,value=>value||{firstName:parts[0]||'',lastName:parts.slice(1).join(' '),preferredName:''});
  const orgDraft=useValueDraft(data.organization,value=>organizationSettings(value));
@@ -22,7 +22,8 @@ export default function SettingsPanel({data,account,busy,onAction,onDirtyChange,
  const preferenceDraft=useValueDraft(data.preferences,value=>({...preferenceDefaults.current,...value}));
  const {value:profile,setValue:setProfile}=profileDraft,{value:org,setValue:setOrg}=orgDraft,{value:preferences,setValue:setPreferences}=preferenceDraft;
  const formRefs=useRef<Partial<Record<Section,HTMLFormElement>>>({}),savingRef=useRef(false),[saving,setSaving]=useState(false),[allSaved,setAllSaved]=useState(false);
- const [section,setSection]=useState<Section>('profile'),[canHaptic,setCanHaptic]=useState(false);
+ const [localSection,setLocalSection]=useState<Section>('profile'),[canHaptic,setCanHaptic]=useState(false);
+ const section=controlledSection??localSection,setSection=onSectionChange??setLocalSection;
  const drafts={profile:profileDraft,preferences:preferenceDraft,organization:orgDraft};
  const guardedSave=async(action:Record<string,unknown>)=>{
   const field=action.type==='update-organization'?'organization':action.type==='update-profile'?'profile':'preferences';

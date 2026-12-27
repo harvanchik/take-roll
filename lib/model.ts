@@ -1,3 +1,4 @@
+import {eventRosterIds,participantRosterId} from './event-rosters.ts';
 import {MAX_SUBEVENTS,weeklySubeventDates} from './weekly-subevents.ts';
 import {personIdentity,samePerson,identityName,autoLinkEditedPerson,autoLinkNewPeople,linkMatchingPeople,linkPersonIdentity,unlinkRosterIdentity} from './person-links.ts';
 import {withPersonIds,personForUid} from './person-identity.ts';
@@ -14,10 +15,10 @@ export type PersonFields = {firstName:string;lastName:string;firstPronunciation:
 export type Person = {identityNote?:string;id:string;name:string;pronunciation:string;addedAt?:string;updatedAt?:string|null} & Partial<PersonFields>;
 export type ChangeActor = {id?:string;name?:string;email:string};
 export type Change = {id:string;at:string;kind:string;from:string;to:string;name?:string;actor?:ChangeActor;statusId?:string|null;excuseId?:string|null;subeventName?:string};
-export type Participant = Person & {flag?:'flagged'|'complete'|null;status:Status|null;excuse?:string|null;note:string;updatedAt:string|null;removed:boolean;history:Change[]};
+export type Participant = Person & {sourceRosterId?:string;flag?:'flagged'|'complete'|null;status:Status|null;excuse?:string|null;note:string;updatedAt:string|null;removed:boolean;history:Change[]};
 export type RemovedRosterPerson=Person & {removedAt:string;removedIndex?:number};
 export type Roster = {id:string;name:string;slug?:string;people:Person[];removedPeople?:RemovedRosterPerson[];createdAt:string;updatedAt:string};
-export type Event = {locked?:boolean;familyLocked?:boolean;settings?:EventSettingsOverrides;subeventDeleted?:boolean;subeventDeletions?:Record<string,string>;subeventSlug?:string;parentEventId?:string;subeventName?:string;archivedAt?:string|null;id:string;name:string;slug?:string;date:string;rosterId:string;rosterName:string;note:string;participants:Participant[];createdAt:string;updatedAt:string;history:Change[]};
+export type Event = {locked?:boolean;familyLocked?:boolean;settings?:EventSettingsOverrides;subeventDeleted?:boolean;subeventDeletions?:Record<string,string>;subeventSlug?:string;parentEventId?:string;subeventName?:string;archivedAt?:string|null;id:string;name:string;slug?:string;date:string;rosterId:string;rosterIds?:string[];rosterName:string;note:string;participants:Participant[];createdAt:string;updatedAt:string;history:Change[]};
 export type Data = {personNotes?:Record<string,string>;personLinks?:Record<string,string>;personScopes?:Record<string,Record<string,string>>;personLinkExcluded?:string[];personLinkReview?:{at:string;linked:number;skipped:Array<{name:string;reason:string}>};personIds?:Record<string,string>;personalRevision?:number;organization?:OrganizationSettings;profile?:Profile;preferences?:Preferences;rosters:Roster[];events:Event[];appliedMutationIds?:string[];reportSettings?:ReportSettings;reportPresets?:ReportPreset[]};
 export const id = () => crypto.randomUUID();
 export function parseNames(text:string):string[]{return text.split(/[\n,]+/).map(n=>n.trim()).filter(Boolean);}
@@ -50,10 +51,10 @@ function removeRosterPeople(roster:Roster,ids:Set<string>,at:string){
  roster.people=roster.people.filter(p=>!ids.has(p.id));roster.updatedAt=at;
 }
 export function displayEvent(data:Data,event:Event):Event {
- const roster=data.rosters.find(r=>r.id===event.rosterId);
- if(!roster)return event;
+
  return {...event,participants:event.participants.map(p=>{
-  if(p.lastName)return p;
+  const roster=data.rosters.find(r=>r.id===participantRosterId(event,p));
+  if(p.lastName||!roster)return p;
   const fields=personFields(p);
   const direct=roster.people.find(other=>other.id===p.id);
   const removed=roster.removedPeople??[],removedDirect=removed.find(other=>other.id===p.id);
@@ -192,6 +193,25 @@ export function applyAction(data:Data,action:any,at=new Date().toISOString(),act
   }
  };
  const roster=()=>{const r=next.rosters.find(r=>r.id===action.rosterId);if(!r)throw new ValidationError('Roster no longer exists.');return r;};
+ const rosterParticipants=(rosters:Roster[])=>{
+  const identities=new Set<string>(),ids=new Set<string>();
+  const participants:Participant[]=[];
+  for(const roster of rosters)for(const person of roster.people){
+   const identity=personIdentity(next,person.id,roster.id);
+   if(identities.has(identity))continue;
+   identities.add(identity);
+   const participantId=ids.has(person.id)?identity:person.id;
+   ids.add(participantId);
+   participants.push({...person,id:participantId,...(rosters.length>1?{sourceRosterId:roster.id}:{}),addedAt:at,status:null,excuse:null,flag:null,note:'',updatedAt:null,removed:false,history:[]});
+  }
+  if(participants.length>500)throw new ValidationError('Use at most 500 people per event.');
+  return participants;
+ };
+ const validSessionDate=(input:unknown)=>{
+  const date=required(input,'Date',10);
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(Date.parse(date+'T12:00:00Z'))||new Date(date+'T12:00:00Z').toISOString().slice(0,10)!==date)throw new ValidationError('Choose a valid date.');
+  return date;
+ };
  const event=()=>{const e=next.events.find(e=>e.id===action.eventId);if(!e)throw new ValidationError('Event no longer exists.');if(e.subeventDeleted&&!['restore-subevent','rename-event','update-event-settings','archive-event','restore-event','delete-archived-event','duplicate-event','set-event-lock'].includes(action.type))throw new ValidationError('Subevent No Longer Exists.');const parent=e.parentEventId&&next.events.find(item=>item.id===e.parentEventId);if((e.archivedAt||parent&&parent.archivedAt)&&!['archive-event','restore-event','delete-archived-event','duplicate-event'].includes(action.type))throw new ValidationError('This Event Is Archived. Restore It Before Making Changes.');if(eventActionBlockedByLock(e,next.events,action.type))throw new ValidationError('This Event Or Subevent Is Locked. Unlock It Before Making Changes.');return e;};
  const change=(kind:string,from:string,to:string):Change=>({id:id(),at,kind:(action.historyIntent==='undo'?'Undo · ':action.historyIntent==='redo'?'Redo · ':'')+kind,from,to,...(actor?{actor:{...actor}}:{})});
  switch(action.type){
@@ -221,7 +241,7 @@ export function applyAction(data:Data,action:any,at=new Date().toISOString(),act
   target.history.push(change(action.scope==='event'?'Event Lock':'Subevent Lock',action.locked?'Unlocked':'Locked',action.locked?'Locked':'Unlocked'));
   break;
  }
- case 'create-subevent':{const source=event();const parent=next.events.find(e=>e.id===(source.parentEventId||source.id))!;if(parent.archivedAt)throw new ValidationError('Restore this event before adding subevents.');const family=next.events.filter(e=>!e.subeventDeleted&&(e.id===parent.id||e.parentEventId===parent.id));if(family.length>=MAX_SUBEVENTS)throw new ValidationError('Use at most 100 subevents.');const name=required(action.name,'Subevent name');const date=required(action.date,'Date',10);if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(Date.parse(date+'T12:00:00Z'))||new Date(date+'T12:00:00Z').toISOString().slice(0,10)!==date)throw new ValidationError('Choose a valid date.');let dates=[date];if(action.repeat!==undefined){try{dates=weeklySubeventDates(date,action.repeat?.end,action.repeat?.days,MAX_SUBEVENTS-family.length,action.repeat?.frequency,action.repeat?.ordinals);}catch(error){throw new ValidationError(error instanceof Error?error.message:'Choose a valid repeat schedule.');}}const sourceRoster=next.rosters.find(r=>r.id===parent.rosterId);if(!sourceRoster)throw new ValidationError('The event roster is unavailable. Restore or select a roster before adding a subevent.');parent.subeventName=parent.subeventName||'Day 1';parent.updatedAt=at;for(const date of dates){const sessionName=dates.length>1?name.slice(0,187).trimEnd()+" · "+date:name;next.events.push({...source,id:id(),parentEventId:parent.id,settings:undefined,subeventSlug:undefined,locked:false,familyLocked:false,subeventName:sessionName,name:parent.name+' — '+sessionName,slug:undefined,date,note:'',archivedAt:null,createdAt:at,updatedAt:at,history:[change('Subevent','Not Created',sessionName)],participants:sourceRoster.people.map(p=>({...p,addedAt:at,status:null,excuse:null,flag:null,note:'',updatedAt:null,removed:false,history:[]}))});}break;}
+ case 'create-subevent':{const source=event();const parent=next.events.find(e=>e.id===(source.parentEventId||source.id))!;if(parent.archivedAt)throw new ValidationError('Restore this event before adding subevents.');const family=next.events.filter(e=>!e.subeventDeleted&&(e.id===parent.id||e.parentEventId===parent.id));if(family.length>=MAX_SUBEVENTS)throw new ValidationError('Use at most 100 subevents.');const name=required(action.name,'Subevent name');const date=required(action.date,'Date',10);if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(Date.parse(date+'T12:00:00Z'))||new Date(date+'T12:00:00Z').toISOString().slice(0,10)!==date)throw new ValidationError('Choose a valid date.');let dates=[date];if(action.repeat!==undefined){try{dates=weeklySubeventDates(date,action.repeat?.end,action.repeat?.days,MAX_SUBEVENTS-family.length,action.repeat?.frequency,action.repeat?.ordinals);}catch(error){throw new ValidationError(error instanceof Error?error.message:'Choose a valid repeat schedule.');}}const sourceRosters=eventRosterIds(parent).flatMap(id=>next.rosters.filter(r=>r.id===id));if(!sourceRosters.length)throw new ValidationError('The event roster is unavailable. Restore or select a roster before adding a subevent.');parent.subeventName=parent.subeventName||'Day 1';parent.updatedAt=at;for(const date of dates){const sessionName=dates.length>1?name.slice(0,187).trimEnd()+" · "+date:name;next.events.push({...source,id:id(),parentEventId:parent.id,settings:undefined,subeventSlug:undefined,locked:false,familyLocked:false,subeventName:sessionName,name:parent.name+' — '+sessionName,slug:undefined,date,note:'',archivedAt:null,createdAt:at,updatedAt:at,history:[change('Subevent','Not Created',sessionName)],participants:rosterParticipants(sourceRosters)});}break;}
  case 'rename-subevent':{const e=event();const name=required(action.name,'Subevent name');if(action.date!==undefined){const date=required(action.date,'Date',10);if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(Date.parse(date+'T12:00:00Z'))||new Date(date+'T12:00:00Z').toISOString().slice(0,10)!==date)throw new ValidationError('Choose a valid date.');if(date!==e.date)e.history.push(change('Subevent Date',e.date,date));e.date=date;}if(name!==(e.subeventName||'Day 1'))e.history.push(change('Subevent Name',e.subeventName||'Day 1',name));e.subeventName=name;e.updatedAt=at;break;}
  case 'delete-subevent':{
   const e=event(),parent=next.events.find(x=>x.id===(e.parentEventId||e.id))!;
@@ -310,7 +330,32 @@ export function applyAction(data:Data,action:any,at=new Date().toISOString(),act
  case 'remove-person-from-all-rosters':{roster();const targets=rosterRemovalTargets(next,action.rosterId,action.personId);if(!targets.length)throw new ValidationError('Person No Longer Exists In This Roster.');for(const r of next.rosters)removeRosterPeople(r,new Set(targets.filter(t=>t.rosterId===r.id).map(t=>t.person.id)),at);break;}
  case 'restore-roster-person':{const r=roster(),removed=r.removedPeople?.find(p=>p.id===action.personId);if(!removed)throw new ValidationError('Removed Person No Longer Exists.');if(r.people.some(p=>p.id===removed.id))throw new ValidationError('This Person Is Already In The Roster.');if(r.people.length>=500)throw new ValidationError('Use At Most 500 People Per Roster.');const {removedAt,removedIndex,...person}=removed;r.people.splice(Math.min(Math.max(removedIndex??r.people.length,0),r.people.length),0,{...person,updatedAt:at});r.removedPeople=r.removedPeople!.filter(p=>p.id!==person.id);r.updatedAt=at;break;}
  case 'delete-roster-person':{const r=roster();if(!r.removedPeople?.some(p=>p.id===action.personId))throw new ValidationError('Remove This Person Before Permanently Deleting Them.');r.removedPeople=r.removedPeople.filter(p=>p.id!==action.personId);r.updatedAt=at;break;}
- case 'create-event':{const r=roster();const date=required(action.date,'Date',10);if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||(!Number.isFinite(Date.parse(date+'T12:00:00Z'))||new Date(date+'T12:00:00Z').toISOString().slice(0,10)!==date))throw new ValidationError('Choose a valid event date.');if(!r.people.length)throw new ValidationError('Add people to the roster first.');next.events.push({id:id(),name:required(action.name,'Event name'),date,rosterId:r.id,rosterName:r.name,note:text(action.note||''),participants:r.people.map(p=>({...p,addedAt:at,status:null,note:'',updatedAt:null,removed:false,history:[]})),createdAt:at,updatedAt:at,history:[change('Event','Not Created',required(action.name,'Event name'))]});break;}
+ case 'create-event':{
+  const selected=action.rosterIds===undefined?[action.rosterId]:action.rosterIds;
+  if(!Array.isArray(selected)||!selected.length||selected.some(value=>typeof value!=='string')||new Set(selected).size!==selected.length)throw new ValidationError('Choose at least one roster.');
+  const rosters=selected.map(value=>next.rosters.find(item=>item.id===value));
+  if(rosters.some(value=>!value))throw new ValidationError('A selected roster no longer exists.');
+  const sources=rosters as Roster[],participants=rosterParticipants(sources);
+  if(!participants.length)throw new ValidationError('Add people to the selected rosters first.');
+  const name=required(action.name,'Event name'),date=validSessionDate(action.date);
+  next.events.push({id:id(),name,date,rosterId:sources[0].id,...(sources.length>1?{rosterIds:selected}:{}),rosterName:sources.map(item=>item.name).join(', '),note:text(action.note||''),participants,createdAt:at,updatedAt:at,history:[change('Event','Not Created',name)]});
+  break;
+ }
+ case 'copy-subevent':{
+  const source=event(),parent=next.events.find(item=>item.id===(source.parentEventId||source.id))!;
+  const family=next.events.filter(item=>!item.subeventDeleted&&(item.id===parent.id||item.parentEventId===parent.id));
+  if(family.length>=MAX_SUBEVENTS)throw new ValidationError('Use at most 100 subevents.');
+  const name=required(action.name,'Subevent name'),date=validSessionDate(action.date);
+  const {attendance,notes,history}=action.copy??{};
+  if([attendance,notes,history].some(option=>option!==undefined&&typeof option!=='boolean'))throw new ValidationError('Choose valid copy options.');
+  parent.subeventName=parent.subeventName||'Day 1';
+  parent.updatedAt=at;
+  next.events.push({...source,id:id(),name:parent.name+' — '+name,date,parentEventId:parent.id,subeventName:name,slug:undefined,subeventSlug:undefined,subeventDeleted:undefined,subeventDeletions:undefined,settings:undefined,locked:false,familyLocked:false,archivedAt:null,createdAt:at,updatedAt:at,note:notes?source.note:'',
+   history:[...(history?source.history.map(entry=>({...entry,id:id()})):[]),change('Subevent','Not Created',name)],
+   participants:source.participants.filter(person=>!person.removed).map(person=>({...person,addedAt:at,status:attendance?person.status:null,excuse:attendance?person.excuse:null,flag:null,note:notes?person.note:'',history:history?person.history.map(entry=>({...entry,id:id()})):[],updatedAt:attendance&&person.status||notes&&person.note?at:null})),
+  });
+  break;
+ }
  case 'status':case 'excuse':case 'attendance-state':{const e=event();const p=e.participants.find(p=>p.id===action.personId&&!p.removed);if(!p)throw new ValidationError('Person not found.');const before=attendanceLabel(p,config);
   if(action.type==='status')chooseAttendance(p,action.status,writableConfig);
   else if(action.type==='attendance-state')setAttendance(p,action.status,action.excuse??null,writableConfig,!!action.historyIntent);

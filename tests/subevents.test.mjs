@@ -73,3 +73,33 @@ test('event and subevent locks are independent and preserve attendance and archi
  lock(root,'subevent',false);
  assert.equal(eventIsLocked(data.events[0],data.events),false);
 });
+
+test('events combine selected rosters and keep their source roster IDs for future sessions',()=>{
+ let data=seedData(at);
+ const first=data.rosters[0],shared=first.people[0],other={...shared,id:'second-roster-only',name:'Second Roster Person'};
+ data.rosters.push({...first,id:'second-roster',name:'Second Roster',people:[shared,other]});
+ data=applyAction(data,{type:'create-event',name:'Shared Event',date:'2026-10-14',rosterIds:[first.id,'second-roster']},at);
+ const root=data.events[0];
+ assert.deepEqual(root.rosterIds,[first.id,'second-roster']);
+ assert.equal(root.participants.length,first.people.length+1);
+ assert.equal(root.participants.find(person=>person.id===other.id).sourceRosterId,'second-roster');
+ data=applyAction(data,{type:'create-subevent',eventId:root.id,name:'Next Session',date:'2026-10-15'},at);
+ assert.deepEqual(data.events[1].participants.map(person=>person.id),root.participants.map(person=>person.id));
+});
+
+test('subevent copies default to clean attendance and each copy toggle is independent',()=>{
+ const initial=setup(),source=initial.events[0],person=source.participants[0];
+ const action={type:'copy-subevent',eventId:source.id,name:'Copied Session',date:'2026-10-20'};
+ const blank=applyAction(initial,action,at).events.at(-1);
+ assert.equal(blank.parentEventId,source.id);
+ assert.equal(blank.date,'2026-10-20');
+ assert.equal(blank.participants[0].status,null);
+ assert.equal(blank.participants[0].note,'');
+ assert.deepEqual(blank.participants[0].history,[]);
+ for(const key of ['attendance','notes','history']){
+  const copy=applyAction(initial,{...action,copy:{[key]:true}},at).events.at(-1).participants[0];
+  assert.equal(copy.status,key==='attendance'?person.status:null);
+  assert.equal(copy.note,key==='notes'?person.note:'');
+  assert.equal(copy.history.length,key==='history'?person.history.length:0);
+ }
+});

@@ -1,6 +1,7 @@
 export const ORIGINAL_SITE_ORIGIN='https://jake-roll-call.harvanchik.chatgpt.site';
 
 export function safeSignInReturn(value:string){
+ if(value==='/dev')return value;
  if(value.length>2048||/[\\\u0000-\u0020\u007f]/.test(value)||!value.startsWith('/')||value.startsWith('//'))return '/events';
  try{
   const url=new URL(value,'https://app.local');

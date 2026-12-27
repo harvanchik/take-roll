@@ -43,6 +43,11 @@ export default {
         .on('link[rel=modulepreload]',trustScript)
         .on('link[rel=preload][as=script]',trustScript).transform(response);
     }
+    if(/^\/(dev|api\/dev)(\/|$)/.test(path)){
+      response=new Response(response.body,response);
+      response.headers.set('X-Robots-Tag','noindex, nofollow, noarchive');
+      response.headers.set('Cache-Control','private, no-store');
+    }
     return finish(access?.finish?access.finish(response):response);
   },
 };

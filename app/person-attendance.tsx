@@ -1,4 +1,5 @@
 'use client';
+import {eventRosterIds} from '../lib/event-rosters';
 import SearchClear from './search-clear';
 import PronunciationAudio,{spokenPersonName} from './pronunciation-audio';
 import {useDisplayDates,usePersonalPreferences} from './personal-preferences';
@@ -32,7 +33,7 @@ export default function PersonAttendance({data,uid,workspaceId,onNavigate}:{data
  const filtered=filterPersonAttendance(rows,{from,to,roster,status,excuse,search}),totals=personAttendanceTotals(filtered);
  const sorted=sortedRows(filtered,sort,personAttendanceSortValue);
  const membership=person?personRosterMemberships(data,person.id):[];
- const history=rows.find(r=>r.event.id===historyId),rosters=[...new Map([...rows.map(r=>[r.event.rosterId,r.rosterName] as const),...membership.map(({roster:r})=>[r.id,r.name] as const)]).entries()],statuses=[...new Set(rows.map(r=>r.label))].sort(),excuses=[...new Set(rows.map(r=>r.excuse).filter(Boolean))].sort();
+ const history=rows.find(r=>r.event.id===historyId),rosters=[...new Map([...rows.flatMap(r=>eventRosterIds(r.event).map(id=>[id,data.rosters.find(roster=>roster.id===id)?.name??r.rosterName] as const)),...membership.map(({roster:r})=>[r.id,r.name] as const)]).entries()],statuses=[...new Set(rows.map(r=>r.label))].sort(),excuses=[...new Set(rows.map(r=>r.excuse).filter(Boolean))].sort();
  const statusOptions=statuses.map(label=>{const row=rows.find(r=>r.label===label)!;return {value:label,label,style:row.person.status?statusStyle(row.person.status,row.config):undefined};});
  const excuseOptions=excuses.map(label=>{const row=rows.find(r=>r.excuse===label)!;return {value:label,label,style:colorStyle(row.config.excuses.find(e=>e.name===label)?.color??'purple')};});
  const hasFilters=!!(from||to||roster.length||status.length||excuse.length||search);

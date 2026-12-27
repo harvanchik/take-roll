@@ -1,3 +1,4 @@
+import {eventRosterIds,participantRosterId} from './event-rosters.ts';
 import {displayName,type Data,type Person} from './model.ts';
 import {eventPath,rosterPath} from './navigation.ts';
 import {personIdentity} from './person-links.ts';
@@ -20,11 +21,11 @@ export function searchItems(data:Data):SearchItem[]{
  }
  for(const root of data.events.filter(e=>!e.parentEventId)){
   const family=data.events.filter(e=>!e.subeventDeleted&&(e.id===root.id||e.parentEventId===root.id)),first=family.find(e=>e.id===root.id)||family[0];if(!first)continue;
-  items.push({key:'event:'+root.id,kind:'Event',label:root.name,detail:'Event • '+formatDay(root.date)+(root.archivedAt?' • Archived':''),testOnly:!!root.settings?.testOnly,path:eventPath(first,data),modified:family.reduce((latest,e)=>e.updatedAt>latest?e.updatedAt:latest,root.updatedAt),terms:[root.name,data.rosters.find(roster=>roster.id===root.rosterId)?.name??root.rosterName,root.date,formatDay(root.date)]});
+  items.push({key:'event:'+root.id,kind:'Event',label:root.name,detail:'Event • '+formatDay(root.date)+(root.archivedAt?' • Archived':''),testOnly:!!root.settings?.testOnly,path:eventPath(first,data),modified:family.reduce((latest,e)=>e.updatedAt>latest?e.updatedAt:latest,root.updatedAt),terms:[root.name,root.rosterName,...data.rosters.filter(roster=>eventRosterIds(root).includes(roster.id)).map(roster=>roster.name),root.date,formatDay(root.date)]});
   if(root.settings?.testOnly)continue;
   for(const event of family){
    items.push({key:'subevent:'+event.id,kind:'Subevent',label:event.subeventName||'Day 1',detail:'Subevent • '+root.name+' • '+formatDay(event.date)+(root.archivedAt?' • Archived':''),path:eventPath(event,data),modified:event.updatedAt,terms:[event.subeventName||'Day 1',root.name,event.date,formatDay(event.date)]});
-   for(const p of event.participants)addPerson(p,event.rosterId,'',p.updatedAt||p.addedAt||event.updatedAt);
+   for(const p of event.participants)addPerson(p,participantRosterId(event,p),'',p.updatedAt||p.addedAt||event.updatedAt);
   }
  }
  // Old short IDs remain valid aliases after linking.

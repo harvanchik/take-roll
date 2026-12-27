@@ -157,3 +157,24 @@ const unverified=makeUser('77777777-7777-4777-8777-777777777777','google','pendi
 
 // The agreement/access middleware must forward refreshed cookies to the route.
 const expiredRequest=request('/api/attendance',cookieFor(issue(bob,true)));const refreshedContext=auth.createAuthContext(expiredRequest,config);assert.equal((await refreshedContext.account()).storeKey,'supabase:'+bob.id);const forwarded=refreshedContext.forwardRequest();assert.notEqual(forwarded.headers.get('cookie'),expiredRequest.headers.get('cookie'));assert.equal((await api.GET(forwarded)).status,200);assert.ok(refreshedContext.finish(new Response()).headers.getSetCookie().length>0);console.log('Middleware session refresh forwarding passed.');
+
+const developerConfig={...config,DB:globalThis.__authTestEnv.DB};
+async function developerLogin(){
+ const start=await auth.startProviderSignIn(request('/auth/sign-in/google?return_to=%2Fdev'),developerConfig,'google');
+ return auth.completeProviderSignIn(request('/auth/callback?code=good-google',cookieJar(start)),developerConfig);
+}
+assert.equal((await developerLogin()).headers.get('location'),'/dev?denied');
+db.prepare('INSERT INTO developer_accounts(account_id) VALUES (?)').run('supabase:'+alice.id);
+const portal=await developerLogin();
+assert.equal(portal.headers.get('location'),'/dev');
+const devCookies=cookieJar(portal);
+assert.ok(!devCookies.includes(prefix));
+assert.match(devCookies,/__Host-takeroll-dev=/);
+assert.equal(await auth.createAuthContext(request('/events',devCookies),developerConfig).account(),null);
+const {developerAllowed}=await import('../lib/developer.ts');
+const devRequest=request('/api/dev',devCookies);
+assert.ok(await developerAllowed(developerConfig.DB,devRequest));
+assert.equal(await developerAllowed(developerConfig.DB,request('/api/dev',cookieFor(issue(alice)))),false);
+await auth.signOut(request('/auth/sign-out',devCookies),developerConfig);
+assert.equal(await developerAllowed(developerConfig.DB,devRequest),false);
+console.log('Developer allowlist, separate session and logout passed.');

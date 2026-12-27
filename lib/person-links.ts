@@ -1,3 +1,4 @@
+import {eventRosterIds,participantRosterId} from './event-rosters.ts';
 import {personFields,type Data,type Person} from './model.ts';
 import {ValidationError} from './validation-error.ts';
 
@@ -17,7 +18,7 @@ export function identityGuard(data:Data){return {links:data.personLinks??{},scop
 function conflict(data:Data,ids:Set<string>):string|undefined{
  const notes=new Set([...ids].map(id=>data.personNotes?.[id]).filter(Boolean));if(notes.size>1)return 'Different Person Notes';
  for(const roster of data.rosters)if([...roster.people,...roster.removedPeople??[]].filter(p=>ids.has(personIdentity(data,p.id,roster.id))).length>1)return 'Multiple Matching People In One Roster';
- for(const event of data.events)if(event.participants.filter(p=>ids.has(personIdentity(data,p.id,event.rosterId))).length>1)return 'Separate Attendance Entries In The Same Subevent';
+ for(const event of data.events)if(event.participants.filter(p=>ids.has(personIdentity(data,p.id,participantRosterId(event,p)))).length>1)return 'Separate Attendance Entries In The Same Subevent';
 }
 export function matchingPeoplePlan(data:Data){
  const entries=rosterEntries(data),groups=new Map<string,typeof entries>(),rootNames=new Map<string,Set<string>>();
@@ -26,7 +27,7 @@ export function matchingPeoplePlan(data:Data){
  for(const [key,members] of groups){
   const roots=new Set(members.map(m=>personIdentity(data,m.person.id,m.rosterId))),rosters=new Set(members.map(m=>m.rosterId));
   // Only full, exact structured names can bring otherwise detached historical rows into the group.
-  for(const e of data.events)if(rosters.has(e.rosterId))for(const p of e.participants)if(identityName(p)===key)roots.add(personIdentity(data,p.id,e.rosterId));
+  for(const e of data.events)if(eventRosterIds(e).some(id=>rosters.has(id)))for(const p of e.participants)if(identityName(p)===key)roots.add(personIdentity(data,p.id,participantRosterId(e,p)));
   if(roots.size<2)continue;
   const name=[personFields(members[0].person).firstName,personFields(members[0].person).lastName].join(' ');
   const preferred=new Set(members.map(m=>clean(personFields(m.person).preferredFirstName)).filter(Boolean));
@@ -84,7 +85,7 @@ export function unlinkRosterIdentity(data:Data,rosterId:string,personId:string,n
  const roster=data.rosters.find(r=>r.id===rosterId),person=roster?.people.find(p=>p.id===personId);if(!roster||!person)throw new ValidationError('Person No Longer Exists In This Roster.');
  const root=personIdentity(data,person.id,rosterId),sourceIds=new Set<string>([person.id]);
  if(roster.people.filter(p=>personIdentity(data,p.id,rosterId)===root).length>1)throw new ValidationError('Multiple Entries Share This Identity. Review Them Before Separating.');
- for(const event of data.events.filter(e=>e.rosterId===rosterId))for(const p of event.participants)if(personIdentity(data,p.id,rosterId)===root)sourceIds.add(p.id);
+ for(const event of data.events.filter(e=>eventRosterIds(e).includes(rosterId)))for(const p of event.participants)if(participantRosterId(event,p)===rosterId&&personIdentity(data,p.id,rosterId)===root)sourceIds.add(p.id);
  const scopes={...data.personScopes?.[rosterId]};for(const id of sourceIds)scopes[id]=newId;
  // All event objects, attendance, notes, flags, timestamps and histories are retained byte-for-byte.
  const personNotes={...data.personNotes};if(personNotes[root])personNotes[newId]=personNotes[root];

@@ -1,3 +1,4 @@
+import {participantRosterId} from './event-rosters.ts';
 import {personIdentity} from './person-links.ts';
 import type {Data,Person} from './model.ts';
 
@@ -26,7 +27,7 @@ export function withPersonIds(data:Data):Data {
 /** Resolve explicit and safely matched aliases while retaining historical row IDs. */
 export function workspacePeople(data:Data):Person[]{
  const people=new Map<string,Person>();
- for(const event of data.events.filter(e=>!e.subeventDeleted).slice().sort((a,b)=>(a.updatedAt??'').localeCompare(b.updatedAt??'')))for(const p of event.participants)people.set(personIdentity(data,p.id,event.rosterId),{...p,id:personIdentity(data,p.id,event.rosterId)});
+ for(const event of data.events.filter(e=>!e.subeventDeleted).slice().sort((a,b)=>(a.updatedAt??'').localeCompare(b.updatedAt??'')))for(const p of event.participants)people.set(personIdentity(data,p.id,participantRosterId(event,p)),{...p,id:personIdentity(data,p.id,participantRosterId(event,p))});
  for(const roster of data.rosters)for(const p of roster.removedPeople??[])people.set(personIdentity(data,p.id,roster.id),{...p,id:personIdentity(data,p.id,roster.id)});
  for(const roster of data.rosters)for(const p of roster.people)people.set(personIdentity(data,p.id,roster.id),{...p,id:personIdentity(data,p.id,roster.id)});
  return [...people.values()];

@@ -1,4 +1,5 @@
 'use client';
+import {eventRosterIds} from '../lib/event-rosters';
 import SearchClear from './search-clear';
 import {useEffect,useMemo,useState} from 'react';
 import {ArrowUpRight,Search,Share2} from 'lucide-react';
@@ -24,7 +25,7 @@ export default function ComparePeople({data,workspaceId,onNavigate}:{data:Data;w
  useEffect(()=>{setIds([...new Set((new URLSearchParams(window.location.search).get('people')||'').toUpperCase().split(',').filter(id=>/^[A-Z0-9]{7}$/.test(id)))].slice(0,6));},[]);
  const {displayName}=useNamePreferences(),{formatDay,formatTimestamp}=useDisplayDates(),[filters,setFilters]=useAttendanceFilters(),{sort,toggle}=useTableSort({key:'Date',direction:'desc'},ids.join(','));
  const people=useMemo(()=>ids.flatMap(uid=>{const person=personForUid(data,uid);return person?[{uid,person,rows:personAttendance(data,person.id)}]:[];}),[data,ids]);
- const all=people.flatMap(p=>p.rows),rosters=[...new Map(all.map(r=>[r.event.rosterId,r.rosterName])).entries()],statuses=[...new Set(all.map(r=>r.label))],excuses=[...new Set(all.map(r=>r.excuse).filter(Boolean))];
+ const all=people.flatMap(p=>p.rows),rosters=[...new Map(all.flatMap(r=>eventRosterIds(r.event).map(id=>[id,data.rosters.find(roster=>roster.id===id)?.name??r.rosterName] as const))).entries()],statuses=[...new Set(all.map(r=>r.label))],excuses=[...new Set(all.map(r=>r.excuse).filter(Boolean))];
  const records=people.map(p=>({...p,filtered:filterPersonAttendance(p.rows,filters)})).map(p=>({...p,totals:personAttendanceTotals(p.filtered)}));
  const ranked=records.filter(p=>p.totals.rate!==null).sort((a,b)=>b.totals.rate!-a.totals.rate!),best=ranked[0],lowest=ranked.at(-1),gap=best&&lowest?best.totals.rate!-lowest.totals.rate!:null;
  const totals=personAttendanceTotals(records.flatMap(p=>p.filtered)),hasFilters=Object.values(filters).some(v=>Array.isArray(v)?v.length:!!v);

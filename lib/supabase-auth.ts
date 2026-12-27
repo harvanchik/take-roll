@@ -1,3 +1,4 @@
+import {developerToken,issueDeveloperSession,endDeveloperSession} from './developer';
 import {sameOriginMutation} from './request-security';
 import {createServerClient,parseCookieHeader,serializeCookieHeader,type CookieOptions} from '@supabase/ssr';
 import {nativeAttendanceAccount,type AttendanceAccount} from './owner-access';
@@ -32,7 +33,7 @@ export function createAuthContext(request:Request,config:AuthConfig){
  };
  async function account():Promise<AttendanceAccount|null>{
   // A remaining Sites session must not reopen a workspace after app sign-out.
-  if(explicitlySignedOut)return null;
+  if(explicitlySignedOut||developerToken(request))return null;
   // Explicit Supabase sessions take precedence. Never quietly switch accounts
   // when one expires, and never link a Supabase identity to owner data by email.
   if(!hasSession&&!selectedSupabase)return nativeAttendanceAccount(request,config.DB);
@@ -45,8 +46,8 @@ export function createAuthContext(request:Request,config:AuthConfig){
   return {...(name?{name}:{}),storeKey:'supabase:'+user!.id,email:user!.email!,isOwner:false,provider:'supabase'};
  }
  async function clear(){
-  if(client&&hasSession){try{await client.auth.signOut({scope:'local'});}catch{/* Clear browser cookies even when the old session has expired. */}}
-  for(const c of cookies)if(c.name===prefix||c.name.startsWith(prefix+'.')||c.name.startsWith(prefix+'-code-verifier'))pending.set(c.name,{name:c.name,value:'',options:{maxAge:0}});
+  if(client&&(hasSession||cookies.some(c=>c.name===prefix||c.name.startsWith(prefix+'.')))){try{await client.auth.signOut({scope:'local'});}catch{/* Clear browser cookies even when the old session has expired. */}}
+  for(const c of cookies)if(c.name===prefix||c.name.startsWith(prefix+'.')||c.name.startsWith(prefix+'-')&&c.name.includes('code-verifier'))pending.set(c.name,{name:c.name,value:'',options:{maxAge:0}});
   pending.set(RETURN_COOKIE,{name:RETURN_COOKIE,value:'',options:{maxAge:0}});
   pending.set(METHOD_COOKIE,{name:METHOD_COOKIE,value:'',options:{maxAge:0}});
  }
@@ -71,6 +72,7 @@ export async function startProviderSignIn(request:Request,config:AuthConfig,prov
  const context=createAuthContext(request,config),origin=authOrigin(request);
  if(!Object.hasOwn(AUTH_PROVIDERS,providerName))return context.finish(new Response('Sign-In Method Not Available',{status:404}));
  if(!context.client)return context.finish(authError(origin,'unavailable'));
+ if(developerToken(request))return authRedirect('/dev');
  const next=safeSignInReturn(new URL(request.url).searchParams.get('return_to')||'/events');
  // PKCE's verifier cookie and callback must use the same host. The Supabase
  // allowlist uses our custom domains.
@@ -98,14 +100,32 @@ export async function completeProviderSignIn(request:Request,config:AuthConfig){
  if(userError||!supportedUser(data.user)){
   await context.clear();return context.finish(authError(origin,'provider'));
  }
+ if(next==='/dev'){
+  await context.clear();context.selectSignedOut();
+  try{return context.finish(await issueDeveloperSession(config.DB,'supabase:'+data.user!.id));}
+  catch{return context.finish(authRedirect('/dev?unavailable'));}
+ }
  context.selectSupabase();
  return context.finish(authRedirect(origin+safeSignInReturn(next)));
 }
 
+function nativeAuthOrigin(request:Request){
+ const url=new URL(request.url);
+ if(import.meta.env?.DEV&&url.protocol==='http:'&&['localhost','127.0.0.1'].includes(url.hostname))return url.origin;
+ return authOrigin(request);
+}
+
 export async function startChatGPTSignIn(request:Request,config:AuthConfig){
  sameOriginMutation(request);
- const context=createAuthContext(request,config),origin=authOrigin(request),next=safeSignInReturn(new URL(request.url).searchParams.get('return_to')||'/events');
+ const context=createAuthContext(request,config),origin=nativeAuthOrigin(request),next=safeSignInReturn(new URL(request.url).searchParams.get('return_to')||'/events');
  await context.clear();
+ if(developerToken(request))return authRedirect('/dev');
+ if(next==='/dev'){
+  context.selectSignedOut();
+  const response=context.finish(authRedirect(origin+'/signin-with-chatgpt?return_to=%2Fauth%2Fdev-finish'));
+  response.headers.append('Set-Cookie',serializeCookieHeader('__Host-dev-pending','1',{path:'/',secure:true,httpOnly:true,sameSite:'lax',maxAge:600}));
+  return response;
+ }
  // Enter the Sites-owned flow on the same host as the visitor.
  const target=origin+signInHref(next);
  return context.finish(authRedirect(target));
@@ -113,8 +133,10 @@ export async function startChatGPTSignIn(request:Request,config:AuthConfig){
 
 export async function signOut(request:Request,config:AuthConfig){
  sameOriginMutation(request);
- const context=createAuthContext(request,config),origin=authOrigin(request);
+ const context=createAuthContext(request,config),origin=nativeAuthOrigin(request);
  await context.clear();
  context.selectSignedOut();
- return context.finish(authRedirect(origin+'/'));
+ const response=context.finish(authRedirect(origin+'/'));
+ await endDeveloperSession(config.DB,request,response);
+ return response;
 }

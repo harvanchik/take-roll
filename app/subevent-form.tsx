@@ -12,16 +12,20 @@ const frequencies={weekly:'Weekly',biweekly:'Every Other Week',monthly:'Monthly'
 const positions=[{value:1,label:'1st'},{value:2,label:'2nd'},{value:3,label:'3rd'},{value:4,label:'4th'},{value:5,label:'5th'},{value:-1,label:'Last'}];
 type Repeat={end:string;days:number[];frequency:keyof typeof frequencies;ordinals:number[]};
 
+const copyOptions=['Attendance','Notes','History'] as const;
+export type SubeventCopyOptions=Record<Lowercase<(typeof copyOptions)[number]>,boolean>;
+
 function toggleValue(values:number[],value:number){
  return values.includes(value)?values.filter(item=>item!==value):[...values,value];
 }
 
-export default function SubeventForm({initialName,initialDate,editing,count,busy,error,cancel,onSave}:{
- initialName:string;initialDate:string;editing:boolean;count:number;busy:boolean;error:string;
- cancel:ReactNode;onSave:(name:string,date:string,repeat?:Repeat,count?:number)=>Promise<void>;
+export default function SubeventForm({initialName,initialDate,editing,copying=false,count,busy,error,cancel,onSave}:{
+ initialName:string;initialDate:string;editing:boolean;copying?:boolean;count:number;busy:boolean;error:string;
+ cancel:ReactNode;onSave:(name:string,date:string,repeat?:Repeat,count?:number,copy?:SubeventCopyOptions)=>Promise<void>;
 }){
  const [name,setName]=useState(initialName),[date,setDate]=useState(initialDate);
  const [repeat,setRepeat]=useState<Repeat|null>(null),[showRepeat,setShowRepeat]=useState(false);
+ const [copy,setCopy]=useState<SubeventCopyOptions>({attendance:false,notes:false,history:false});
  const {formatDay}=useDisplayDates();
  const frequencyId=useId(),repeatButton=useRef<HTMLButtonElement>(null),restoreFocus=useRef(false);
 
@@ -47,7 +51,7 @@ export default function SubeventForm({initialName,initialDate,editing,count,busy
  const submit=async(event:FormEvent<HTMLFormElement>)=>{
   event.preventDefault();
   if(busy||!name.trim()||!date||scheduleError)return;
-  await onSave(name,date,repeat??undefined,dates.length||1);
+  await onSave(name,date,repeat??undefined,dates.length||1,copying?copy:undefined);
  };
 
  return <form className="subevent-form" onSubmit={submit}>
@@ -85,17 +89,23 @@ export default function SubeventForm({initialName,initialDate,editing,count,busy
      {scheduleError?<div role="status"><TriangleAlert size={15} aria-hidden="true"/><span>{scheduleError}</span></div>:<>
       <span className="subevent-preview-count" role="status"><CalendarDays size={14} aria-hidden="true"/>{dates.length} {dates.length===1?'date':'dates'}</span>
       <div className="subevent-preview-dates" tabIndex={0} role="region" aria-label="Scheduled dates">{dates.map(day=><time key={day} dateTime={day}>{formatDay(day)}</time>)}</div>
-     </>}
+        </>}
     </div>
    </div>:<>
     <label>Subevent Name<input name="name" autoFocus required maxLength={200} value={name} onChange={event=>setName(event.target.value)}/></label>
     <div className="subevent-date-row">
      <DatePicker label={repeat?'Starts On':'Date'} value={date} onChange={setDate}/>
-     {!editing&&<button ref={repeatButton} className="subevent-repeat-toggle" type="button" aria-pressed={!!repeat} disabled={!/^\d{4}-\d{2}-\d{2}$/.test(date)||!name.trim()} onClick={openRepeat}><Repeat2 size={16} aria-hidden="true"/>{repeat?'Repeat On':'Repeat'}</button>}
+     {!editing&&!copying&&<button ref={repeatButton} className="subevent-repeat-toggle" type="button" aria-pressed={!!repeat} disabled={!/^\d{4}-\d{2}-\d{2}$/.test(date)||!name.trim()} onClick={openRepeat}><Repeat2 size={16} aria-hidden="true"/>{repeat?'Repeat On':'Repeat'}</button>}
     </div>
+    {copying&&<div className="subevent-copy-options" role="group" aria-label="Include in Copy">
+     {copyOptions.map(label=>{
+      const key=label.toLowerCase() as keyof SubeventCopyOptions;
+      return <label key={key} className="settings-check"><input type="checkbox" checked={copy[key]} onChange={event=>setCopy({...copy,[key]:event.target.checked})}/>{label}</label>;
+     })}
+    </div>}
    </>}
   </div>
   {error&&<p className="form-error" role="alert">{error}</p>}
-  <div className="modal-footer">{showRepeat?<button type="button" onClick={()=>setShowRepeat(false)}>Back</button>:cancel}<button className="primary" disabled={busy||!name.trim()||!date||!!scheduleError}>{editing?'Save':repeat&&dates.length>1?'Add '+dates.length+' Subevents':'Add Subevent'}</button></div>
+  <div className="modal-footer">{showRepeat?<button type="button" onClick={()=>setShowRepeat(false)}>Back</button>:cancel}<button className="primary" disabled={busy||!name.trim()||!date||!!scheduleError}>{copying?'Make Copy':editing?'Save':repeat&&dates.length>1?'Add '+dates.length+' Subevents':'Add Subevent'}</button></div>
  </form>;
 }

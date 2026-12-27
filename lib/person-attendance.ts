@@ -1,3 +1,4 @@
+import {eventRosterIds,participantRosterId} from './event-rosters.ts';
 import {samePerson} from './person-links.ts';
 import {excuseFor,type Data} from './model.ts';
 import {effectiveEventSettings} from './event-settings.ts';
@@ -6,19 +7,19 @@ import {attendanceSettings,choiceLabel,reasonFromStatus} from './attendance-sett
 export function personAttendance(data:Data,personId:string){
  const rosterNames=new Map(data.rosters.map(roster=>[roster.id,roster.name]));
  return data.events.filter(event=>!event.subeventDeleted).flatMap(event=>{
-  const person=event.participants.find(p=>samePerson(data,p.id,personId,event.rosterId));if(!person)return [];
+  const person=event.participants.find(p=>samePerson(data,p.id,personId,participantRosterId(event,p)));if(!person)return [];
   const root=data.events.find(e=>e.id===(event.parentEventId||event.id))??event;
   if(root.settings?.testOnly)return [];
   const settings=effectiveEventSettings(data,event),config=attendanceSettings(settings),reason=excuseFor(person);
-  return [{event,root,person,settings,config,rosterName:rosterNames.get(event.rosterId)??event.rosterName,label:reasonFromStatus(person.status)?config.excusedLabel:choiceLabel(person.status,config),excuse:reason?config.excuses.find(e=>e.id===reason)?.name??(reason==='unspecified'?config.excusedLabel:reason):'',archived:!!(event.archivedAt||root.archivedAt)}];
+  return [{event,root,person,settings,config,rosterName:eventRosterIds(event).map(id=>rosterNames.get(id)).filter(Boolean).join(', ')||event.rosterName,label:reasonFromStatus(person.status)?config.excusedLabel:choiceLabel(person.status,config),excuse:reason?config.excuses.find(e=>e.id===reason)?.name??(reason==='unspecified'?config.excusedLabel:reason):'',archived:!!(event.archivedAt||root.archivedAt)}];
  }).sort((a,b)=>b.event.date.localeCompare(a.event.date)||a.root.name.localeCompare(b.root.name)||a.event.createdAt.localeCompare(b.event.createdAt));
 }
 export type PersonAttendanceRow=ReturnType<typeof personAttendance>[number];
 /** Roster views include only events created from this roster, even for linked people. */
-export function rosterAttendance(data:Data,personId:string,rosterId:string){return personAttendance(data,personId).filter(row=>row.root.rosterId===rosterId);}
+export function rosterAttendance(data:Data,personId:string,rosterId:string){return personAttendance(data,personId).filter(row=>eventRosterIds(row.root).includes(rosterId));}
 /** Count official event families and their remaining days, including archived events. */
 export function rosterSummary(data:Data,rosterId:string,rows:PersonAttendanceRow[],people:number){
- const roots=data.events.filter(event=>!event.parentEventId&&event.rosterId===rosterId&&!event.settings?.testOnly);
+ const roots=data.events.filter(event=>!event.parentEventId&&eventRosterIds(event).includes(rosterId)&&!event.settings?.testOnly);
  const rootIds=new Set(roots.map(event=>event.id));
  const subevents=data.events.filter(event=>!event.subeventDeleted&&rootIds.has(event.parentEventId||event.id)).length;
  const marked=rows.filter(row=>!row.person.removed&&!!row.person.status);
@@ -33,7 +34,7 @@ export function rosterAttendanceSortValue(totals:ReturnType<typeof personAttenda
 export type PersonAttendanceFilter={from:string;to:string;roster:string[];status:string[];excuse:string[];search:string};
 export function filterPersonAttendance(rows:PersonAttendanceRow[],filter:PersonAttendanceFilter){
  const search=filter.search.trim().toLocaleLowerCase();
- return rows.filter(row=>(!filter.from||row.event.date>=filter.from)&&(!filter.to||row.event.date<=filter.to)&&(!filter.roster.length||filter.roster.includes(row.event.rosterId))&&(!filter.status.length||filter.status.includes(row.label))&&(!filter.excuse.length||filter.excuse.includes(row.excuse))&&(!search||[row.root.name,row.event.subeventName,row.rosterName,row.person.note].some(value=>value?.toLocaleLowerCase().includes(search))));
+ return rows.filter(row=>(!filter.from||row.event.date>=filter.from)&&(!filter.to||row.event.date<=filter.to)&&(!filter.roster.length||eventRosterIds(row.event).some(id=>filter.roster.includes(id)))&&(!filter.status.length||filter.status.includes(row.label))&&(!filter.excuse.length||filter.excuse.includes(row.excuse))&&(!search||[row.root.name,row.event.subeventName,row.rosterName,row.person.note].some(value=>value?.toLocaleLowerCase().includes(search))));
 }
 export function personAttendanceTotals(rows:PersonAttendanceRow[]){
  const official=rows.filter(r=>!r.root.settings?.testOnly),included=official.filter(r=>!r.person.removed),marked=included.filter(r=>!!r.person.status),attended=marked.filter(r=>r.config.statuses.find(s=>s.id===r.person.status)?.attended).length;
